@@ -1,0 +1,117 @@
+package com.vxnakt.coveup.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.Archive
+import com.adamglin.phosphoricons.regular.Coffee
+import com.adamglin.phosphoricons.regular.DownloadSimple
+import com.adamglin.phosphoricons.regular.FileImage
+import com.adamglin.phosphoricons.regular.GithubLogo
+import com.adamglin.phosphoricons.regular.Info
+import com.adamglin.phosphoricons.regular.Files
+import com.adamglin.phosphoricons.regular.ShieldCheck
+import com.adamglin.phosphoricons.regular.CircleHalf
+import com.vxnakt.coveup.AppState
+import com.vxnakt.coveup.Route
+import com.vxnakt.coveup.data.fmtSize
+
+const val GITHUB_URL = "https://github.com/vxnakt"
+const val UPI_ID = "venkatraj.param@okhdfcbank"
+
+@Composable
+fun SettingsTab(s: AppState) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 40.dp),
+    ) {
+        item {
+            Column(Modifier.statusBarsPadding().padding(top = 14.dp)) {
+                Text("Settings", style = MaterialTheme.typography.displaySmall)
+                Spacer(Modifier.height(18.dp))
+                // profile-style card, like the reference screen
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconTile(60.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text("Cove Up", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "${s.allFiles.size} files · ${fmtSize(s.usedBytes)} · offline",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        item { SectionLabel("Preferences") }
+        item {
+            Panel {
+                SettingRow(PhosphorIcons.Regular.CircleHalf, "Theme", listOf("System", "Light", "Dark")[s.themeMode]) { s.cycleTheme() }
+                SettingRow(
+                    PhosphorIcons.Regular.FileImage, "Saving images",
+                    listOf("Ask me", "Always PDF", "Keep format")[s.imageMode], divider = false,
+                ) { s.cycleImageMode() }
+            }
+        }
+
+        item { SectionLabel("Backup") }
+        item {
+            Panel {
+                SettingRow(PhosphorIcons.Regular.Archive, "Back up everything (ZIP)") { s.backupAll() }
+                SettingRow(PhosphorIcons.Regular.DownloadSimple, "Restore from a ZIP", divider = false) { s.launchRestore() }
+            }
+        }
+
+        item { SectionLabel("Support") }
+        item {
+            Panel {
+                SettingRow(PhosphorIcons.Regular.Info, "About this app", "v${s.versionName()}") { s.push(Route.About) }
+                SettingRow(PhosphorIcons.Regular.GithubLogo, "Source code", "vxnakt") { s.openUrl(GITHUB_URL) }
+                SettingRow(PhosphorIcons.Regular.Coffee, "Buy me a coffee", divider = false) { s.push(Route.Coffee) }
+            }
+        }
+        item {
+            Spacer(Modifier.height(26.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Everything stays on this phone. No internet permission.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
