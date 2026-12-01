@@ -140,7 +140,7 @@ fun FormatPickerDialog(s: AppState) {
                 title = f.label,
                 sub = formatSub(f),
                 onClick = {
-                    s.setImageFormat(f)
+                    s.chooseDefaultFormat(f)
                     s.formatDialog = false
                 },
             ) { FormatBadge(f) }

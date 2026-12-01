@@ -163,7 +163,7 @@ class AppState(val activity: Activity) {
         prefs.theme = mode
     }
 
-    fun setImageFormat(f: ImageFormat) {
+    fun chooseDefaultFormat(f: ImageFormat) {
         imageFormat = f
         prefs.imageFormat = f
     }
