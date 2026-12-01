@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.print.PrintManager
 import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.runtime.getValue
@@ -17,7 +18,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import com.vxnkat.coveup.data.FileInfo
+import com.vxnkat.coveup.data.FilePrintAdapter
 import com.vxnkat.coveup.data.FolderInfo
+import com.vxnkat.coveup.data.ImageFormat
 import com.vxnkat.coveup.data.Kind
 import com.vxnkat.coveup.data.Prefs
 import com.vxnkat.coveup.data.Vault
@@ -48,6 +51,8 @@ sealed interface MenuTarget {
 class Incoming(val uri: Uri, val name: String, val temp: File? = null)
 
 enum class ImportStep { None, Folder, Format }
+
+class LinkRequest(val title: String, val text: String, val url: String)
 
 class Confirm(
     val title: String,
@@ -81,7 +86,7 @@ class AppState(val activity: Activity) {
     var tab by mutableIntStateOf(0)
     val stack = mutableStateListOf<Route>()
     var themeMode by mutableIntStateOf(prefs.theme)
-    var imageMode by mutableIntStateOf(prefs.imageMode)
+    var imageFormat by mutableStateOf(prefs.imageFormat)
     var busy by mutableStateOf(false)
 
     // ---- dialogs / sheets ----
@@ -92,6 +97,9 @@ class AppState(val activity: Activity) {
     var addSheetOpen by mutableStateOf(false)
     var importStep by mutableStateOf(ImportStep.None)
     var movingFile by mutableStateOf<FileInfo?>(null)
+    var themeDialog by mutableStateOf(false)
+    var formatDialog by mutableStateOf(false)
+    var linkRequest by mutableStateOf<LinkRequest?>(null)
 
     // ---- hooks set by MainActivity (they launch system pickers) ----
     var launchPick: () -> Unit = {}
@@ -150,14 +158,14 @@ class AppState(val activity: Activity) {
 
     // ---------------- settings ----------------
 
-    fun cycleTheme() {
-        themeMode = (themeMode + 1) % 3
-        prefs.theme = themeMode
+    fun setTheme(mode: Int) {
+        themeMode = mode
+        prefs.theme = mode
     }
 
-    fun cycleImageMode() {
-        imageMode = (imageMode + 1) % 3
-        prefs.imageMode = imageMode
+    fun setImageFormat(f: ImageFormat) {
+        imageFormat = f
+        prefs.imageFormat = f
     }
 
     // ---------------- folders ----------------
@@ -421,11 +429,11 @@ class AppState(val activity: Activity) {
             return
         }
         val hasImage = incoming.any { kindOf(it.name) == Kind.IMAGE }
-        if (hasImage && imageMode == 0) {
+        if (hasImage && imageFormat == ImageFormat.ASK) {
             importStep = ImportStep.Format
             return
         }
-        finishImport(imageMode == 1)
+        finishImport(if (imageFormat == ImageFormat.ASK) ImageFormat.SAME else imageFormat)
     }
 
     fun chooseImportFolder(name: String) {
@@ -433,7 +441,7 @@ class AppState(val activity: Activity) {
         advanceImport()
     }
 
-    fun chooseFormat(asPdf: Boolean) = finishImport(asPdf)
+    fun chooseFormat(fmt: ImageFormat) = finishImport(fmt)
 
     fun cancelImport() {
         incoming.forEach { it.temp?.delete() }
@@ -442,7 +450,7 @@ class AppState(val activity: Activity) {
         importStep = ImportStep.None
     }
 
-    private fun finishImport(asPdf: Boolean) {
+    private fun finishImport(fmt: ImageFormat) {
         val items = incoming
         val folderName = chosenFolder ?: return
         importStep = ImportStep.None
@@ -451,7 +459,7 @@ class AppState(val activity: Activity) {
                 val dir = vault.folder(folderName)
                 var ok = 0
                 items.forEach {
-                    if (vault.importFile(it.uri, it.name, dir, asPdf) != null) ok++
+                    if (vault.importFile(it.uri, it.name, dir, fmt) != null) ok++
                     it.temp?.delete()
                 }
                 ok
@@ -469,6 +477,42 @@ class AppState(val activity: Activity) {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText(label, text))
         toast("Copied")
+    }
+
+    fun printFile(f: FileInfo) {
+        when (f.kind) {
+            Kind.PDF -> startPrint(f.file, f.name)
+            Kind.IMAGE -> launchIO {
+                val pdf = withContext(Dispatchers.IO) {
+                    vault.imageToPdfFile(f.file, File(ctx.cacheDir, "share"))
+                }
+                if (pdf != null) startPrint(pdf, f.name) else toast("Couldn't prepare this for printing")
+            }
+            else -> toast("Printing isn't available for this file type")
+        }
+    }
+
+    private fun startPrint(file: File, name: String) {
+        try {
+            val pm = ctx.getSystemService(Context.PRINT_SERVICE) as PrintManager
+            pm.print(name, FilePrintAdapter(file, name), null)
+        } catch (e: Exception) {
+            toast("Printing isn't available")
+        }
+    }
+
+    fun askOpenUrl(what: String, url: String) {
+        linkRequest = LinkRequest(
+            title = "Open $what?",
+            text = "Do you want to open it?\n\n$url",
+            url = url,
+        )
+    }
+
+    fun buildNumber(): Long = try {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
+    } catch (e: Exception) {
+        1L
     }
 
     fun openUrl(url: String) {

@@ -75,11 +75,11 @@ fun SettingsTab(s: AppState) {
         item { SectionLabel("Preferences") }
         item {
             Panel {
-                SettingRow(PhosphorIcons.Regular.CircleHalf, "Theme", listOf("System", "Light", "Dark")[s.themeMode]) { s.cycleTheme() }
+                SettingRow(PhosphorIcons.Regular.CircleHalf, "Theme", themeName(s.themeMode)) { s.themeDialog = true }
                 SettingRow(
                     PhosphorIcons.Regular.FileImage, "Saving images",
-                    listOf("Ask me", "Always PDF", "Keep format")[s.imageMode], divider = false,
-                ) { s.cycleImageMode() }
+                    s.imageFormat.label, divider = false,
+                ) { s.formatDialog = true }
             }
         }
 
@@ -95,7 +95,7 @@ fun SettingsTab(s: AppState) {
         item {
             Panel {
                 SettingRow(PhosphorIcons.Regular.Info, "About this app", "v${s.versionName()}") { s.push(Route.About) }
-                SettingRow(PhosphorIcons.Regular.GithubLogo, "Source code", "vxnkat") { s.openUrl(GITHUB_URL) }
+                SettingRow(PhosphorIcons.Regular.GithubLogo, "Source code", "vxnkat") { s.askOpenUrl("GitHub", GITHUB_URL) }
                 SettingRow(PhosphorIcons.Regular.Coffee, "Buy me a coffee", divider = false) { s.push(Route.Coffee) }
             }
         }

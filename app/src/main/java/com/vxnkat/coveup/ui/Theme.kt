@@ -1,6 +1,7 @@
 package com.vxnkat.coveup.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -51,6 +52,51 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHigh = Color(0xFF1E1E1E),
 )
 
+private val CrimsonColors = darkColorScheme(
+    primary = Color(0xFFE5384A),
+    onPrimary = Color(0xFFFFFFFF),
+    background = Color(0xFF0F0608),
+    onBackground = Color(0xFFF8E9EB),
+    surface = Color(0xFF1D0D10),
+    onSurface = Color(0xFFF8E9EB),
+    surfaceVariant = Color(0xFF2E1519),
+    onSurfaceVariant = Color(0xFFB89A9E),
+    outline = Color(0xFF8A6A6F),
+    outlineVariant = Color(0xFF3A1D22),
+    error = Color(0xFFFF8A8A),
+    secondaryContainer = Color(0xFF3A1D22),
+    onSecondaryContainer = Color(0xFFF8E9EB),
+    surfaceContainerLow = Color(0xFF1D0D10),
+    surfaceContainer = Color(0xFF1D0D10),
+    surfaceContainerHigh = Color(0xFF2E1519),
+)
+
+private val NebulaColors = darkColorScheme(
+    primary = Color(0xFF9A8CFF),
+    onPrimary = Color(0xFF0A0916),
+    background = Color(0xFF0A0916),
+    onBackground = Color(0xFFEDEBFF),
+    surface = Color(0xFF16132B),
+    onSurface = Color(0xFFEDEBFF),
+    surfaceVariant = Color(0xFF241F45),
+    onSurfaceVariant = Color(0xFF9F99C9),
+    outline = Color(0xFF6F6A9A),
+    outlineVariant = Color(0xFF2B2650),
+    error = Color(0xFFFF8A9A),
+    secondaryContainer = Color(0xFF241F45),
+    onSecondaryContainer = Color(0xFFEDEBFF),
+    surfaceContainerLow = Color(0xFF16132B),
+    surfaceContainer = Color(0xFF16132B),
+    surfaceContainerHigh = Color(0xFF241F45),
+)
+
+/** 0 = system, 1 = light, 2 = dark, 3 = crimson, 4 = nebula */
+fun isDarkMode(mode: Int, systemDark: Boolean): Boolean = when (mode) {
+    1 -> false
+    2, 3, 4 -> true
+    else -> systemDark
+}
+
 val Poppins = FontFamily(
     Font(R.font.poppins_regular, FontWeight.Normal),
     Font(R.font.poppins_medium, FontWeight.Medium),
@@ -75,10 +121,18 @@ private val AppTypography = Typography(
 )
 
 @Composable
-fun CoveUpTheme(dark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
-        typography = AppTypography,
-        content = content,
-    )
+fun CoveUpTheme(mode: Int, systemDark: Boolean, content: @Composable () -> Unit) {
+    val scheme = when (mode) {
+        3 -> CrimsonColors
+        4 -> NebulaColors
+        else -> if (isDarkMode(mode, systemDark)) DarkColors else LightColors
+    }
+    MaterialTheme(colorScheme = scheme, typography = AppTypography) {
+        // Gives every screen a proper default text/icon colour (this fixes the black-on-black text).
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            content = content,
+        )
+    }
 }

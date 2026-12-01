@@ -22,7 +22,9 @@ ever uploaded.
 - **Long-press a file**: Open · Rename · Move · Share · Save to device · Delete
 - Confirmations: *"Are you sure you want to share this file?"* / *"Are you sure you want to delete this?"*
 - **Backup everything** to one ZIP and **restore** it later
-- Light / dark theme, start-up animation, About page, GitHub link and a *Buy me a coffee* QR (UPI)
+- Themes: System, Light, Dark, Crimson and Nebula; start-up animation; About page; GitHub link and a *Buy me a coffee* QR (UPI) with the app logo in the middle
+- Full-screen viewer with pinch-to-zoom, plus Print, Save, Share, Delete and Options
+- Save images as PDF, JPEG, JPG, PNG or DOCX (or keep the same format)
 - "Share to Cove Up" from your gallery or file manager
 
 ## Build

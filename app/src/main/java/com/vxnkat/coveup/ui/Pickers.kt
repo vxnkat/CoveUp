@@ -1,0 +1,202 @@
+package com.vxnkat.coveup.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.Check
+import com.vxnkat.coveup.AppState
+import com.vxnkat.coveup.data.ImageFormat
+
+@Composable
+private fun PickerShell(title: String, subtitle: String?, closeLabel: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            Modifier.padding(horizontal = 24.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier
+                        .heightIn(max = 440.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) { content() }
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                    Text(closeLabel, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionRow(selected: Boolean, title: String, sub: String?, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon()
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (sub != null) {
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (selected) {
+            Icon(PhosphorIcons.Regular.Check, "Selected", Modifier.size(22.dp))
+        }
+    }
+}
+
+private val themeNames = listOf("System", "Light", "Dark", "Crimson", "Nebula")
+private val themeSubs = listOf(
+    "Follows your phone",
+    "Bright and clean",
+    "Easy on the eyes",
+    "Deep dark with a red glow",
+    "Midnight purple",
+)
+
+fun themeName(mode: Int): String = themeNames[mode.coerceIn(0, 4)]
+
+private fun formatSub(f: ImageFormat): String = when (f) {
+    ImageFormat.ASK -> "Choose every time you add an image"
+    ImageFormat.SAME -> "Keep it exactly as it is"
+    ImageFormat.PDF -> "Convert it to a PDF document"
+    ImageFormat.JPEG -> "Convert it to a .jpeg picture"
+    ImageFormat.JPG -> "Convert it to a .jpg picture"
+    ImageFormat.PNG -> "Convert it to a lossless .png"
+    ImageFormat.DOCX -> "Put the picture inside a Word file"
+}
+
+@Composable
+fun ThemePickerDialog(s: AppState) {
+    PickerShell("Theme", "Pick how Cove Up looks", "Close", { s.themeDialog = false }) {
+        for (i in 0 until 5) {
+            OptionRow(
+                selected = s.themeMode == i,
+                title = themeNames[i],
+                sub = themeSubs[i],
+                onClick = {
+                    s.setTheme(i)
+                    s.themeDialog = false
+                },
+            ) { ThemeIcon(i) }
+        }
+    }
+}
+
+@Composable
+fun FormatPickerDialog(s: AppState) {
+    PickerShell("Saving images", "What should happen when you add an image?", "Close", { s.formatDialog = false }) {
+        for (f in ImageFormat.entries) {
+            OptionRow(
+                selected = s.imageFormat == f,
+                title = f.label,
+                sub = formatSub(f),
+                onClick = {
+                    s.setImageFormat(f)
+                    s.formatDialog = false
+                },
+            ) { FormatBadge(f) }
+        }
+    }
+}
+
+/** Shown when you add an image and "Saving images" is set to "Ask me". */
+@Composable
+fun ImportFormatDialog(s: AppState) {
+    PickerShell("Save image as", "Choose a format for this image", "Cancel", { s.cancelImport() }) {
+        for (f in ImageFormat.entries) {
+            if (f == ImageFormat.ASK) continue
+            OptionRow(
+                selected = false,
+                title = f.label,
+                sub = formatSub(f),
+                onClick = { s.chooseFormat(f) },
+            ) { FormatBadge(f) }
+        }
+    }
+}
+
+/** "Do you want to open it?"  Yes (filled) / Cancel (outlined). */
+@Composable
+fun LinkConfirmDialog(s: AppState) {
+    val r = s.linkRequest ?: return
+    Dialog(onDismissRequest = { s.linkRequest = null }) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(24.dp)) {
+                Text(r.title, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                Text(r.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(22.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(
+                        onClick = { s.linkRequest = null },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                    ) { Text("Cancel") }
+                    Button(
+                        onClick = {
+                            s.linkRequest = null
+                            s.openUrl(r.url)
+                        },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.onSurface,
+                            contentColor = MaterialTheme.colorScheme.surface,
+                        ),
+                    ) { Text("Yes") }
+                }
+            }
+        }
+    }
+}

@@ -2,9 +2,13 @@ package com.vxnkat.coveup.ui
 
 import android.graphics.Bitmap
 import android.graphics.Color as AColor
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,11 +29,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -38,7 +45,6 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Archive
 import com.adamglin.phosphoricons.regular.Camera
-import com.adamglin.phosphoricons.regular.Check
 import com.adamglin.phosphoricons.regular.Coffee
 import com.adamglin.phosphoricons.regular.CopySimple
 import com.adamglin.phosphoricons.regular.FilePdf
@@ -49,8 +55,29 @@ import com.adamglin.phosphoricons.regular.WifiSlash
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.vxnkat.coveup.AppState
 import com.vxnkat.coveup.Route
+import kotlinx.coroutines.delay
+
+/** Fades and slides its content in, one after another (index 0, 1, 2 ...). */
+@Composable
+fun Reveal(index: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(index * 80L)
+        p.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
+    }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = p.value
+                translationY = (1f - p.value) * 40.dp.toPx()
+            },
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
 
 @Composable
 fun AboutScreen(s: AppState) {
@@ -65,56 +92,71 @@ fun AboutScreen(s: AppState) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(10.dp))
-            IconTile(96.dp)
+            Reveal(0) { IconTile(96.dp) }
             Spacer(Modifier.height(16.dp))
-            Text("Cove Up", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Version ${s.versionName()}  ·  Build 1",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Reveal(1) { Text("Cove Up", style = MaterialTheme.typography.headlineMedium) }
+            Reveal(2) {
+                Text(
+                    "Version ${s.versionName()}  ·  Build ${s.buildNumber()}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(8.dp))
-            Text(
-                "A private place on your phone for your important images, PDFs and documents.",
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            SectionLabel("What's in this build")
-            Panel {
-                Feature(PhosphorIcons.Regular.WifiSlash, "100% offline", "No internet permission. Nothing is ever uploaded.")
-                Feature(PhosphorIcons.Regular.FolderSimple, "Your own folders", "Create folders like albums and keep every file in order.")
-                Feature(PhosphorIcons.Regular.FilePdf, "Images to PDF", "Choose PDF or the same format whenever you save an image.")
-                Feature(PhosphorIcons.Regular.Camera, "Built-in camera", "Take a photo and save it straight into a folder.")
-                Feature(PhosphorIcons.Regular.ShieldCheck, "Opens inside the app", "Images, PDFs, Word and text files open right in Cove Up.")
-                Feature(PhosphorIcons.Regular.Archive, "Backup & share", "Long-press a folder to share, back up as ZIP or delete.", last = true)
+            Reveal(3) {
+                Text(
+                    "A private place on your phone for your important images, PDFs and documents.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
-            SectionLabel("Open source")
+            Reveal(4) {
+                Column(Modifier.fillMaxWidth()) { SectionLabel("What's in this build") }
+            }
             Panel {
-                SettingRow(PhosphorIcons.Regular.GithubLogo, "Source on GitHub", "vxnkat") { s.openUrl(GITHUB_URL) }
-                SettingRow(PhosphorIcons.Regular.Coffee, "Buy me a coffee", divider = false) { s.push(Route.Coffee) }
+                Reveal(5) { Feature(PhosphorIcons.Regular.WifiSlash, "100% offline", "No internet permission. Nothing is ever uploaded.") }
+                Reveal(6) { Feature(PhosphorIcons.Regular.FolderSimple, "Your own folders", "Create folders like albums and keep every file in order.") }
+                Reveal(7) { Feature(PhosphorIcons.Regular.FilePdf, "Images to PDF, JPG, PNG or DOCX", "Choose the format whenever you save an image.") }
+                Reveal(8) { Feature(PhosphorIcons.Regular.Camera, "Built-in camera", "Take a photo and save it straight into a folder.") }
+                Reveal(9) { Feature(PhosphorIcons.Regular.ShieldCheck, "Opens inside the app", "View, zoom, print, save and share without leaving Cove Up.") }
+                Reveal(10) { Feature(PhosphorIcons.Regular.Archive, "Backup & share", "Long-press a folder to share, back up as ZIP or delete.") }
+            }
+
+            Reveal(11) {
+                Column(Modifier.fillMaxWidth()) { SectionLabel("Open source") }
+            }
+            Reveal(12) {
+                Panel {
+                    SettingRow(PhosphorIcons.Regular.GithubLogo, "Source on GitHub", "vxnkat") { s.askOpenUrl("GitHub", GITHUB_URL) }
+                    SettingRow(PhosphorIcons.Regular.Coffee, "Buy me a coffee", divider = false) { s.push(Route.Coffee) }
+                }
             }
             Spacer(Modifier.height(18.dp))
-            Text(
-                "Licensed under GPL-3.0. Redesigned from the open-source project CoverIt by InlitX.",
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Reveal(13) {
+                Text(
+                    "Licensed under GPL-3.0. Redesigned from the open-source project CoverIt by InlitX.",
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(30.dp))
         }
     }
 }
 
 @Composable
-private fun Feature(icon: ImageVector, title: String, sub: String, last: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.Top) {
-        Icon(icon, null, Modifier.size(22.dp))
+private fun Feature(icon: ImageVector, title: String, sub: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(14.dp))
         Column {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -145,13 +187,31 @@ fun CoffeeScreen(s: AppState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(22.dp))
-            Column(
+            // QR code with the app logo in the middle
+            Box(
                 Modifier
                     .clip(RoundedCornerShape(24.dp))
-                    .background(androidx.compose.ui.graphics.Color.White)
+                    .background(Color.White)
                     .padding(18.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Image(qr.asImageBitmap(), "UPI QR code", Modifier.size(250.dp), contentScale = ContentScale.Fit)
+                Box(
+                    Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White)
+                        .padding(3.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(Color(0xFFF4F4F2)),
+                    ) {
+                        CoveUpMark(Modifier.fillMaxSize(), ink = Color(0xFF0D0D0D), paper = Color(0xFFF4F4F2))
+                    }
+                }
             }
             Spacer(Modifier.height(16.dp))
             Text(UPI_ID, style = MaterialTheme.typography.titleMedium)
@@ -181,7 +241,12 @@ fun CoffeeScreen(s: AppState) {
 }
 
 private fun makeQr(text: String, size: Int): Bitmap {
-    val hints = mapOf(EncodeHintType.MARGIN to 1, EncodeHintType.CHARACTER_SET to "UTF-8")
+    // High error correction so the logo in the middle never stops the QR from scanning.
+    val hints = mapOf<EncodeHintType, Any>(
+        EncodeHintType.MARGIN to 1,
+        EncodeHintType.CHARACTER_SET to "UTF-8",
+        EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.H,
+    )
     val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, hints)
     val px = IntArray(size * size)
     for (y in 0 until size) for (x in 0 until size) px[y * size + x] = if (m.get(x, y)) AColor.BLACK else AColor.WHITE

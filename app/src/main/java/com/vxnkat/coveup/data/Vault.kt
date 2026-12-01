@@ -2,6 +2,8 @@ package com.vxnkat.coveup.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -12,6 +14,7 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.exifinterface.media.ExifInterface
 import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.util.zip.ZipEntry
@@ -20,6 +23,21 @@ import java.util.zip.ZipOutputStream
 import kotlin.math.max
 
 enum class Kind { IMAGE, PDF, DOC, TEXT, OTHER }
+
+/** How an imported image is stored. ASK = show the "Save image as" box every time. */
+enum class ImageFormat(val key: String, val label: String, val ext: String?) {
+    ASK("ask", "Ask me", null),
+    SAME("same", "Same format", null),
+    PDF("pdf", "PDF", "pdf"),
+    JPEG("jpeg", "JPEG", "jpeg"),
+    JPG("jpg", "JPG", "jpg"),
+    PNG("png", "PNG", "png"),
+    DOCX("docx", "DOCX", "docx");
+
+    companion object {
+        fun fromKey(k: String?): ImageFormat = entries.firstOrNull { it.key == k } ?: ASK
+    }
+}
 
 fun kindOf(name: String): Kind = when (name.substringAfterLast('.', "").lowercase()) {
     "png", "jpg", "jpeg", "webp", "bmp", "gif", "heic", "heif" -> Kind.IMAGE
@@ -154,17 +172,44 @@ class Vault(private val ctx: Context) {
         return if (ext != null) "$name.$ext" else name
     }
 
-    /** Copies (or converts to PDF) one picked file into [dir]. Returns the saved file or null. */
-    fun importFile(uri: Uri, name: String, dir: File, asPdf: Boolean): File? {
+    /** Copies one picked file into [dir]; images are converted first if [fmt] asks for it. */
+    fun importFile(uri: Uri, name: String, dir: File, fmt: ImageFormat): File? {
         try {
             dir.mkdirs()
-            val isImage = kindOf(name) == Kind.IMAGE
-            if (isImage && asPdf) {
-                val bmp = decode(uri, 2000) ?: return null
-                val out = unique(dir, sanitize(name.substringBeforeLast('.')) + ".pdf")
-                bitmapToPdf(bmp, out)
-                bmp.recycle()
-                return out
+            if (kindOf(name) == Kind.IMAGE) {
+                val base = sanitize(name.substringBeforeLast('.')).ifEmpty { "image" }
+                when (fmt) {
+                    ImageFormat.PDF -> {
+                        val bmp = decode(uri, 2000) ?: return null
+                        val out = unique(dir, "$base.pdf")
+                        bitmapToPdf(bmp, out)
+                        bmp.recycle()
+                        return out
+                    }
+                    ImageFormat.JPEG, ImageFormat.JPG -> {
+                        val bmp = decode(uri, 3600) ?: return null
+                        val out = unique(dir, "$base.${fmt.ext}")
+                        val flat = flatten(bmp)
+                        out.outputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                        bmp.recycle()
+                        return out
+                    }
+                    ImageFormat.PNG -> {
+                        val bmp = decode(uri, 3600) ?: return null
+                        val out = unique(dir, "$base.png")
+                        out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        bmp.recycle()
+                        return out
+                    }
+                    ImageFormat.DOCX -> {
+                        val bmp = decode(uri, 2400) ?: return null
+                        val out = unique(dir, "$base.docx")
+                        bitmapToDocx(bmp, out)
+                        bmp.recycle()
+                        return out
+                    }
+                    else -> {}
+                }
             }
             val out = unique(dir, sanitize(name).ifEmpty { "file" })
             val input = ctx.contentResolver.openInputStream(uri) ?: return null
@@ -172,6 +217,89 @@ class Vault(private val ctx: Context) {
             return out
         } catch (_: Exception) {
             return null
+        }
+    }
+
+    /** Makes a temporary PDF of an image (used for printing). */
+    fun imageToPdfFile(src: File, dir: File): File? {
+        return try {
+            dir.mkdirs()
+            val bmp = decode(Uri.fromFile(src), 2000) ?: return null
+            val out = File(dir, "print_${System.currentTimeMillis()}.pdf")
+            bitmapToPdf(bmp, out)
+            bmp.recycle()
+            out
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** JPEG has no transparency, so put the picture on white first. */
+    private fun flatten(bmp: Bitmap): Bitmap {
+        if (!bmp.hasAlpha()) return bmp
+        val b = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(Color.WHITE)
+        c.drawBitmap(bmp, 0f, 0f, null)
+        return b
+    }
+
+    /** A real, minimal Word file containing the picture on one page. */
+    private fun bitmapToDocx(bmp: Bitmap, out: File) {
+        val jpg = ByteArrayOutputStream()
+        flatten(bmp).compress(Bitmap.CompressFormat.JPEG, 90, jpg)
+        var w = 5486400L // 6 inches in EMU
+        var h = w * bmp.height / bmp.width
+        val maxH = 7772400L // 8.5 inches
+        if (h > maxH) {
+            h = maxH
+            w = h * bmp.width / bmp.height
+        }
+        val types = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+            "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+            "<Default Extension=\"jpg\" ContentType=\"image/jpeg\"/>" +
+            "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+            "</Types>"
+        val rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
+            "</Relationships>"
+        val docRels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image1.jpg\"/>" +
+            "</Relationships>"
+        val doc = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" " +
+            "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" " +
+            "xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" " +
+            "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" " +
+            "xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
+            "<w:body><w:p><w:r><w:drawing>" +
+            "<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">" +
+            "<wp:extent cx=\"$w\" cy=\"$h\"/>" +
+            "<wp:docPr id=\"1\" name=\"Picture 1\"/>" +
+            "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
+            "<pic:pic><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"image1.jpg\"/><pic:cNvPicPr/></pic:nvPicPr>" +
+            "<pic:blipFill><a:blip r:embed=\"rId1\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>" +
+            "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"$w\" cy=\"$h\"/></a:xfrm>" +
+            "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>" +
+            "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>" +
+            "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>" +
+            "<w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>" +
+            "</w:sectPr></w:body></w:document>"
+        ZipOutputStream(BufferedOutputStream(out.outputStream())).use { z ->
+            fun put(name: String, bytes: ByteArray) {
+                z.putNextEntry(ZipEntry(name))
+                z.write(bytes)
+                z.closeEntry()
+            }
+            put("[Content_Types].xml", types.toByteArray())
+            put("_rels/.rels", rels.toByteArray())
+            put("word/document.xml", doc.toByteArray())
+            put("word/_rels/document.xml.rels", docRels.toByteArray())
+            put("word/media/image1.jpg", jpg.toByteArray())
         }
     }
 

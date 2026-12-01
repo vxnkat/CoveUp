@@ -233,29 +233,13 @@ fun Overlays(s: AppState) {
         )
     }
 
-    // ---- import: PDF or same format? ----
-    if (s.importStep == ImportStep.Format) {
-        Dialog(onDismissRequest = { s.cancelImport() }) {
-            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.padding(22.dp)) {
-                    Text("Save image as", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "How should Cove Up keep it?",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    ChoiceCard(PhosphorIcons.Regular.FilePdf, "PDF document", "Convert the image to a PDF") { s.chooseFormat(true) }
-                    Spacer(Modifier.height(10.dp))
-                    ChoiceCard(PhosphorIcons.Regular.FileImage, "Same format", "Keep it as PNG / JPG, exactly as it is") { s.chooseFormat(false) }
-                    Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = { s.cancelImport() }, modifier = Modifier.align(Alignment.End)) {
-                        Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-        }
-    }
+    // ---- import: which format? ----
+    if (s.importStep == ImportStep.Format) ImportFormatDialog(s)
+
+    // ---- settings pop-ups ----
+    if (s.themeDialog) ThemePickerDialog(s)
+    if (s.formatDialog) FormatPickerDialog(s)
+    LinkConfirmDialog(s)
 
     // ---- working... ----
     if (s.busy) {

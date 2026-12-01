@@ -40,11 +40,8 @@ import com.vxnkat.coveup.Route
 
 @Composable
 fun CoveUpApp(s: AppState) {
-    val dark = when (s.themeMode) {
-        1 -> false
-        2 -> true
-        else -> isSystemInDarkTheme()
-    }
+    val systemDark = isSystemInDarkTheme()
+    val dark = isDarkMode(s.themeMode, systemDark)
     val act = LocalContext.current as ComponentActivity
     SideEffect {
         act.enableEdgeToEdge(
@@ -56,7 +53,7 @@ fun CoveUpApp(s: AppState) {
         )
     }
 
-    CoveUpTheme(dark) {
+    CoveUpTheme(s.themeMode, systemDark) {
         var splashDone by remember { mutableStateOf(false) }
 
         BackHandler(enabled = s.stack.isNotEmpty()) { s.pop() }
