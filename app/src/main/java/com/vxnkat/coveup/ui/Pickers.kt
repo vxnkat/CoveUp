@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -93,16 +94,18 @@ private fun OptionRow(selected: Boolean, title: String, sub: String?, onClick: (
     }
 }
 
-private val themeNames = listOf("System", "Light", "Dark", "Crimson", "Nebula")
+private val themeNames = listOf("System", "Light", "Dark", "Crimson", "Nebula", "Gradient", "RGB")
 private val themeSubs = listOf(
     "Follows your phone",
     "Bright and clean",
     "Easy on the eyes",
     "Deep dark with a red glow",
     "Midnight purple",
+    "Blue, purple and pink blend",
+    "Colours drift slowly, all the time",
 )
 
-fun themeName(mode: Int): String = themeNames[mode.coerceIn(0, 4)]
+fun themeName(mode: Int): String = themeNames[mode.coerceIn(0, 6)]
 
 private fun formatSub(f: ImageFormat): String = when (f) {
     ImageFormat.ASK -> "Choose every time you add an image"
@@ -117,7 +120,7 @@ private fun formatSub(f: ImageFormat): String = when (f) {
 @Composable
 fun ThemePickerDialog(s: AppState) {
     PickerShell("Theme", "Pick how Cove Up looks", "Close", { s.themeDialog = false }) {
-        for (i in 0 until 5) {
+        for (i in 0 until 7) {
             OptionRow(
                 selected = s.themeMode == i,
                 title = themeNames[i],
@@ -196,6 +199,41 @@ fun LinkConfirmDialog(s: AppState) {
                         ),
                     ) { Text("Yes") }
                 }
+            }
+        }
+    }
+}
+
+
+private val autoLockOptions = listOf(
+    0 to "Immediately",
+    30 to "After 30 seconds",
+    60 to "After 1 minute",
+    300 to "After 5 minutes",
+)
+
+fun autoLockLabel(sec: Int): String = autoLockOptions.firstOrNull { it.first == sec }?.second ?: "After $sec s"
+
+@Composable
+fun AutoLockDialog(s: AppState) {
+    PickerShell("Auto-lock", "How long Cove Up can stay in the background before it locks", "Close", { s.autoLockDialog = false }) {
+        for ((sec, label) in autoLockOptions) {
+            OptionRow(
+                selected = s.autoLockSec == sec,
+                title = label,
+                sub = null,
+                onClick = {
+                    s.chooseAutoLock(sec)
+                    s.autoLockDialog = false
+                },
+            ) {
+                Box(
+                    Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center,
+                ) { ClockIcon() }
             }
         }
     }

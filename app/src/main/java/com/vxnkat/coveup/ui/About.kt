@@ -122,19 +122,21 @@ fun AboutScreen(s: AppState) {
                 Reveal(8) { Feature(PhosphorIcons.Regular.Camera, "Built-in camera", "Take a photo and save it straight into a folder.") }
                 Reveal(9) { Feature(PhosphorIcons.Regular.ShieldCheck, "Opens inside the app", "View, zoom, print, save and share without leaving Cove Up.") }
                 Reveal(10) { Feature(PhosphorIcons.Regular.Archive, "Backup & share", "Long-press a folder to share, back up as ZIP or delete.") }
+                Reveal(11) { Feature(PhosphorIcons.Regular.ShieldCheck, "App lock", "PIN, pattern, fingerprint or face - separate from your phone's lock screen.") }
+                Reveal(12) { Feature(PhosphorIcons.Regular.Archive, "Automatic backups", "A daily backup kept inside the app (latest 5), plus unlimited manual ones.") }
             }
 
-            Reveal(11) {
+            Reveal(13) {
                 Column(Modifier.fillMaxWidth()) { SectionLabel("Open source") }
             }
-            Reveal(12) {
+            Reveal(14) {
                 Panel {
                     SettingRow(PhosphorIcons.Regular.GithubLogo, "Source on GitHub", "vxnkat") { s.askOpenUrl("GitHub", GITHUB_URL) }
                     SettingRow(PhosphorIcons.Regular.Coffee, "Buy me a coffee", divider = false) { s.push(Route.Coffee) }
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Reveal(13) {
+            Reveal(15) {
                 Text(
                     "Licensed under GPL-3.0. Redesigned from the open-source project CoverIt by InlitX.",
                     style = MaterialTheme.typography.bodySmall,

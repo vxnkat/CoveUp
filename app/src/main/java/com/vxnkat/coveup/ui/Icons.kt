@@ -103,6 +103,33 @@ fun ThemeIcon(mode: Int, tileSize: Dp = 42.dp) {
                 )
                 drawCircle(Color.White.copy(alpha = 0.55f), radius = 2.2f * u, center = Offset(16f * u, 15f * u))
             }
+            5 -> {
+                drawRect(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF1A2A6C), Color(0xFF5B2C91), Color(0xFFB21F5B)),
+                        start = Offset.Zero,
+                        end = Offset(40f * u, 40f * u),
+                    ),
+                    topLeft = Offset.Zero,
+                    size = Size(40f * u, 40f * u),
+                )
+                drawCircle(Color.White.copy(alpha = 0.92f), radius = 8f * u, center = c, style = Stroke(width = 2.2f * u))
+            }
+            6 -> {
+                drawRect(Color(0xFF0D0D14), topLeft = Offset.Zero, size = Size(40f * u, 40f * u))
+                drawCircle(
+                    Brush.sweepGradient(
+                        colors = listOf(
+                            Color(0xFFFF4D4D), Color(0xFFFFD84D), Color(0xFF4DFF88),
+                            Color(0xFF4DD2FF), Color(0xFF6B5BFF), Color(0xFFFF4DD2), Color(0xFFFF4D4D),
+                        ),
+                        center = c,
+                    ),
+                    radius = 10f * u,
+                    center = c,
+                )
+                drawCircle(Color(0xFF0D0D14), radius = 4.5f * u, center = c)
+            }
             else -> {
                 drawRect(Color(0xFF16132B), topLeft = Offset.Zero, size = Size(40f * u, 40f * u))
                 drawCircle(
@@ -147,5 +174,62 @@ fun FormatBadge(fmt: ImageFormat, tileSize: Dp = 42.dp) {
             ImageFormat.SAME -> Icon(PhosphorIcons.Regular.FileImage, null, Modifier.size(22.dp), tint = Color.White)
             else -> Text(fmt.label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
+    }
+}
+
+/** Four dots over a line: PIN. */
+@Composable
+fun PinIcon(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    Canvas(modifier.size(24.dp)) {
+        val u = this.size.minDimension / 24f
+        for (i in 0..3) {
+            drawCircle(tint, radius = 1.9f * u, center = Offset((3.9f + i * 5.4f) * u, 10f * u))
+        }
+        drawLine(tint, Offset(3f * u, 17f * u), Offset(21f * u, 17f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+    }
+}
+
+/** 3 x 3 dots joined by a line: pattern. */
+@Composable
+fun PatternIcon(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    Canvas(modifier.size(24.dp)) {
+        val u = this.size.minDimension / 24f
+        fun d(i: Int) = Offset((5f + 7f * (i % 3)) * u, (5f + 7f * (i / 3)) * u)
+        val way = listOf(0, 3, 4, 8)
+        for (k in 0 until way.size - 1) {
+            drawLine(tint, d(way[k]), d(way[k + 1]), strokeWidth = 1.5f * u, cap = StrokeCap.Round)
+        }
+        for (i in 0..8) drawCircle(tint, radius = 1.7f * u, center = d(i))
+    }
+}
+
+/** Curved ridges: fingerprint. */
+@Composable
+fun FingerprintIcon(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    Canvas(modifier.size(24.dp)) {
+        val u = this.size.minDimension / 24f
+        for (r in listOf(3f, 6f, 9f)) {
+            drawArc(
+                color = tint,
+                startAngle = 195f,
+                sweepAngle = 230f,
+                useCenter = false,
+                topLeft = Offset((12f - r) * u, (13f - r) * u),
+                size = Size(2f * r * u, 2f * r * u),
+                style = Stroke(width = 1.7f * u, cap = StrokeCap.Round),
+            )
+        }
+        drawLine(tint, Offset(12f * u, 13f * u), Offset(12f * u, 19f * u), strokeWidth = 1.7f * u, cap = StrokeCap.Round)
+    }
+}
+
+/** Clock. */
+@Composable
+fun ClockIcon(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    Canvas(modifier.size(24.dp)) {
+        val u = this.size.minDimension / 24f
+        drawCircle(tint, radius = 8.5f * u, center = Offset(12f * u, 12f * u), style = Stroke(width = 1.8f * u))
+        drawLine(tint, Offset(12f * u, 7f * u), Offset(12f * u, 12f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+        drawLine(tint, Offset(12f * u, 12f * u), Offset(15.5f * u, 14f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
     }
 }

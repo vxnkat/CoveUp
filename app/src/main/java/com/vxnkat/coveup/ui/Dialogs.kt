@@ -236,7 +236,31 @@ fun Overlays(s: AppState) {
     // ---- import: which format? ----
     if (s.importStep == ImportStep.Format) ImportFormatDialog(s)
 
+    // ---- PIN / pattern: change or remove ----
+    when (s.securityMenu) {
+        "pin" -> ActionSheet(
+            title = "PIN lock",
+            subtitle = "On",
+            actions = listOf(
+                SheetAction(PhosphorIcons.Regular.PencilSimple, "Change PIN") { s.push(com.vxnkat.coveup.Route.SetupPin) },
+                SheetAction(PhosphorIcons.Regular.Trash, "Remove PIN", danger = true) { s.askRemovePin() },
+            ),
+            onDismiss = { s.securityMenu = null },
+        )
+        "pattern" -> ActionSheet(
+            title = "Pattern lock",
+            subtitle = "On",
+            actions = listOf(
+                SheetAction(PhosphorIcons.Regular.PencilSimple, "Change pattern") { s.push(com.vxnkat.coveup.Route.SetupPattern) },
+                SheetAction(PhosphorIcons.Regular.Trash, "Remove pattern", danger = true) { s.askRemovePattern() },
+            ),
+            onDismiss = { s.securityMenu = null },
+        )
+        else -> {}
+    }
+
     // ---- settings pop-ups ----
+    if (s.autoLockDialog) AutoLockDialog(s)
     if (s.themeDialog) ThemePickerDialog(s)
     if (s.formatDialog) FormatPickerDialog(s)
     LinkConfirmDialog(s)

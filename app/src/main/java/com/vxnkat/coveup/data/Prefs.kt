@@ -5,13 +5,22 @@ import android.content.Context
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("coveup", Context.MODE_PRIVATE)
 
-    /** 0 = system, 1 = light, 2 = dark, 3 = crimson, 4 = nebula */
+    /** 0 = system, 1 = light, 2 = dark, 3 = crimson, 4 = nebula, 5 = gradient, 6 = rgb */
     var theme: Int
-        get() = sp.getInt("theme", 0).coerceIn(0, 4)
+        get() = sp.getInt("theme", 0).coerceIn(0, 6)
         set(v) = sp.edit().putInt("theme", v).apply()
 
     /** What to do with images that are imported (see [ImageFormat]). */
     var imageFormat: ImageFormat
         get() = ImageFormat.fromKey(sp.getString("imageFormat", null))
         set(v) = sp.edit().putString("imageFormat", v.key).apply()
+
+    /** Automatic daily backup (kept in the app, latest 5). */
+    var autoBackup: Boolean
+        get() = sp.getBoolean("autoBackup", true)
+        set(v) = sp.edit().putBoolean("autoBackup", v).apply()
+
+    var lastAutoBackup: Long
+        get() = sp.getLong("lastAutoBackup", 0L)
+        set(v) = sp.edit().putLong("lastAutoBackup", v).apply()
 }

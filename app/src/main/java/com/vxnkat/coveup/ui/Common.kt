@@ -23,6 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -233,6 +234,11 @@ fun Panel(content: @Composable () -> Unit) {
 
 @Composable
 fun SettingRow(icon: ImageVector, title: String, value: String? = null, divider: Boolean = true, onClick: () -> Unit) {
+    SettingRowC({ Icon(icon, null, Modifier.size(22.dp)) }, title, value, divider, onClick)
+}
+
+@Composable
+fun SettingRowC(icon: @Composable () -> Unit, title: String, value: String? = null, divider: Boolean = true, onClick: () -> Unit) {
     Column {
         Row(
             Modifier
@@ -241,7 +247,7 @@ fun SettingRow(icon: ImageVector, title: String, value: String? = null, divider:
                 .padding(horizontal = 16.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, null, Modifier.size(22.dp))
+            icon()
             Spacer(Modifier.width(14.dp))
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             if (value != null) {
@@ -249,6 +255,39 @@ fun SettingRow(icon: ImageVector, title: String, value: String? = null, divider:
                 Spacer(Modifier.width(8.dp))
             }
             Icon(PhosphorIcons.Regular.CaretRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
+        }
+        if (divider) HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+fun SwitchRow(
+    icon: @Composable () -> Unit,
+    title: String,
+    sub: String?,
+    checked: Boolean,
+    enabled: Boolean = true,
+    divider: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled) { onChange(!checked) }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icon()
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                if (sub != null) {
+                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
         }
         if (divider) HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
     }

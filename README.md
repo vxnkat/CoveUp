@@ -22,7 +22,9 @@ ever uploaded.
 - **Long-press a file**: Open · Rename · Move · Share · Save to device · Delete
 - Confirmations: *"Are you sure you want to share this file?"* / *"Are you sure you want to delete this?"*
 - **Backup everything** to one ZIP and **restore** it later
-- Themes: System, Light, Dark, Crimson and Nebula; start-up animation; About page; GitHub link and a *Buy me a coffee* QR (UPI) with the app logo in the middle
+- **App lock** (separate from your phone's lock screen): PIN (4-10 digits), pattern, fingerprint / face, auto-lock delay
+- **Backup Options**: automatic daily backup (latest 5 kept, oldest replaced) and unlimited manual backups, stored hidden inside the app with download, restore and delete
+- Themes: System, Light, Dark, Crimson, Nebula, Gradient and a slowly colour-changing RGB theme; start-up animation; About page; GitHub link and a *Buy me a coffee* QR (UPI) with the app logo in the middle
 - Full-screen viewer with pinch-to-zoom, plus Print, Save, Share, Delete and Options
 - Save images as PDF, JPEG, JPG, PNG or DOCX (or keep the same format)
 - "Share to Cove Up" from your gallery or file manager

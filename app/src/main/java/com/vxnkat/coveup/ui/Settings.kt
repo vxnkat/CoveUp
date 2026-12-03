@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,11 +85,45 @@ fun SettingsTab(s: AppState) {
             }
         }
 
-        item { SectionLabel("Backup") }
+        item { SectionLabel("Security") }
         item {
             Panel {
-                SettingRow(PhosphorIcons.Regular.Archive, "Back up everything (ZIP)") { s.backupAll() }
-                SettingRow(PhosphorIcons.Regular.DownloadSimple, "Restore from a ZIP", divider = false) { s.launchRestore() }
+                SettingRowC({ PinIcon() }, "PIN lock", if (s.pinOn) "On" else "Off") {
+                    if (s.pinOn) s.securityMenu = "pin" else s.push(Route.SetupPin)
+                }
+                SettingRowC({ PatternIcon() }, "Pattern lock", if (s.patternOn) "On" else "Off") {
+                    if (s.patternOn) s.securityMenu = "pattern" else s.push(Route.SetupPattern)
+                }
+                SwitchRow(
+                    icon = { FingerprintIcon() },
+                    title = "Fingerprint / face unlock",
+                    sub = when {
+                        !s.pinOn && !s.patternOn -> "Set a PIN or pattern first"
+                        !s.biometricAvailable() -> "Not set up on this phone"
+                        else -> "Unlock with your fingerprint or face"
+                    },
+                    checked = s.bioOn,
+                    onChange = { s.toggleBiometric(it) },
+                )
+                SettingRowC({ ClockIcon() }, "Auto-lock", autoLockLabel(s.autoLockSec)) { s.autoLockDialog = true }
+                SwitchRow(
+                    icon = { Icon(PhosphorIcons.Regular.ShieldCheck, null, Modifier.size(22.dp)) },
+                    title = "Hide in recent apps",
+                    sub = "Also blocks screenshots",
+                    checked = s.secureOn,
+                    divider = false,
+                    onChange = { s.chooseSecureScreen(it) },
+                )
+            }
+        }
+
+        item { SectionLabel("Backup Options") }
+        item {
+            Panel {
+                SettingRow(
+                    PhosphorIcons.Regular.Archive, "Backup Options",
+                    "${s.manualBackups.size + s.autoBackups.size} saved", divider = false,
+                ) { s.push(Route.Backups) }
             }
         }
 

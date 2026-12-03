@@ -8,6 +8,15 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
+import android.os.CancellationSignal
+import android.os.SystemClock
+import android.view.WindowManager
+import android.content.pm.PackageManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.core.content.pm.PackageInfoCompat
 import android.print.PrintManager
 import android.util.LruCache
 import android.widget.Toast
@@ -18,7 +27,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import com.vxnkat.coveup.data.FileInfo
+import com.vxnkat.coveup.data.BackupInfo
+import com.vxnkat.coveup.data.BackupStore
 import com.vxnkat.coveup.data.FilePrintAdapter
+import com.vxnkat.coveup.data.Security
 import com.vxnkat.coveup.data.FolderInfo
 import com.vxnkat.coveup.data.ImageFormat
 import com.vxnkat.coveup.data.Kind
@@ -41,6 +53,9 @@ sealed interface Route {
     data class Viewer(val folder: String, val file: String) : Route
     data object About : Route
     data object Coffee : Route
+    data object Backups : Route
+    data object SetupPin : Route
+    data object SetupPattern : Route
 }
 
 sealed interface MenuTarget {
@@ -76,6 +91,8 @@ class AppState(val activity: Activity) {
     private val ctx: Context = activity
     val vault = Vault(ctx)
     private val prefs = Prefs(ctx)
+    val security = Security(ctx)
+    val backupStore = BackupStore(ctx, vault)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val authority = "${ctx.packageName}.files"
 
@@ -101,6 +118,22 @@ class AppState(val activity: Activity) {
     var formatDialog by mutableStateOf(false)
     var linkRequest by mutableStateOf<LinkRequest?>(null)
 
+    // ---- security ----
+    var locked by mutableStateOf(security.enabled)
+    var pinOn by mutableStateOf(security.hasPin)
+    var patternOn by mutableStateOf(security.hasPattern)
+    var bioOn by mutableStateOf(security.biometric)
+    var autoLockSec by mutableIntStateOf(security.autoLockSec)
+    var secureOn by mutableStateOf(security.secureScreen)
+    var securityMenu by mutableStateOf<String?>(null)
+    var autoLockDialog by mutableStateOf(false)
+
+    // ---- backups ----
+    var manualBackups by mutableStateOf<List<BackupInfo>>(emptyList())
+    var autoBackups by mutableStateOf<List<BackupInfo>>(emptyList())
+    var autoBackupOn by mutableStateOf(prefs.autoBackup)
+    var lastAutoBackupAt by mutableStateOf(prefs.lastAutoBackup)
+
     // ---- hooks set by MainActivity (they launch system pickers) ----
     var launchPick: () -> Unit = {}
     var launchCamera: (Uri) -> Unit = {}
@@ -114,11 +147,19 @@ class AppState(val activity: Activity) {
     private var cameraFile: File? = null
     private var pendingZip: String? = null      // folder name, or "" for everything
     private var pendingSave: File? = null
+    private var pendingShared: List<Uri>? = null
+    private var externalLaunch = false
+    private var leftAt = 0L
+    private var failCount = 0
+    private var lockoutUntil = 0L
+    private var autoRunning = false
 
     val thumbs = object : LruCache<String, Bitmap>(80) {}
 
     init {
         refresh()
+        refreshBackups()
+        applySecure()
     }
 
     fun refresh() {
@@ -250,11 +291,13 @@ class AppState(val activity: Activity) {
     // backup: user picks where to save the .zip
     fun backupFolder(name: String) {
         pendingZip = name
+        externalLaunch = true
         launchCreateZip("$name.zip")
     }
 
     fun backupAll() {
         pendingZip = ""
+        externalLaunch = true
         launchCreateZip("CoveUp-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.zip")
     }
 
@@ -335,6 +378,7 @@ class AppState(val activity: Activity) {
 
     fun saveFileToDevice(f: FileInfo) {
         pendingSave = f.file
+        externalLaunch = true
         launchCreateFile(f.name)
     }
 
@@ -352,6 +396,7 @@ class AppState(val activity: Activity) {
     }
 
     fun sendFile(file: File, mime: String) {
+        externalLaunch = true
         try {
             val uri = FileProvider.getUriForFile(ctx, authority, file)
             val i = Intent(Intent.ACTION_SEND).apply {
@@ -366,6 +411,7 @@ class AppState(val activity: Activity) {
     }
 
     fun openWithOtherApp(file: File) {
+        externalLaunch = true
         try {
             val uri = FileProvider.getUriForFile(ctx, authority, file)
             val i = Intent(Intent.ACTION_VIEW).apply {
@@ -384,6 +430,7 @@ class AppState(val activity: Activity) {
 
     fun pickFiles(inFolder: String?) {
         presetFolder = inFolder
+        externalLaunch = true
         launchPick()
     }
 
@@ -397,6 +444,7 @@ class AppState(val activity: Activity) {
         val dir = File(ctx.cacheDir, "camera").apply { mkdirs() }
         val f = File(dir, "IMG_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg")
         cameraFile = f
+        externalLaunch = true
         launchCamera(FileProvider.getUriForFile(ctx, authority, f))
     }
 
@@ -412,6 +460,10 @@ class AppState(val activity: Activity) {
     }
 
     fun onSharedIn(uris: List<Uri>) {
+        if (locked) {
+            pendingShared = uris // handled right after the app is unlocked
+            return
+        }
         presetFolder = null
         onPicked(uris)
     }
@@ -471,6 +523,318 @@ class AppState(val activity: Activity) {
         }
     }
 
+    // ---------------- security ----------------
+
+    fun refreshSecurity() {
+        pinOn = security.hasPin
+        patternOn = security.hasPattern
+        bioOn = security.biometric
+        autoLockSec = security.autoLockSec
+        secureOn = security.secureScreen
+    }
+
+    fun savePin(pin: String) {
+        security.setPin(pin)
+        refreshSecurity()
+    }
+
+    fun savePattern(dots: List<Int>) {
+        security.setPattern(dots)
+        refreshSecurity()
+    }
+
+    private fun afterLockRemoved() {
+        if (!security.enabled) security.biometric = false
+        refreshSecurity()
+    }
+
+    fun askRemovePin() {
+        confirm = Confirm(
+            title = "Remove PIN lock",
+            text = "Are you sure you want to remove the PIN?",
+            okLabel = "Remove",
+            danger = true,
+        ) {
+            security.clearPin()
+            afterLockRemoved()
+            toast("PIN removed")
+        }
+    }
+
+    fun askRemovePattern() {
+        confirm = Confirm(
+            title = "Remove pattern lock",
+            text = "Are you sure you want to remove the pattern?",
+            okLabel = "Remove",
+            danger = true,
+        ) {
+            security.clearPattern()
+            afterLockRemoved()
+            toast("Pattern removed")
+        }
+    }
+
+    fun biometricAvailable(): Boolean {
+        if (Build.VERSION.SDK_INT < 28) return false
+        return try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bm = ctx.getSystemService(BiometricManager::class.java)
+                bm != null && bm.canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.BIOMETRIC_STRONG,
+                ) == BiometricManager.BIOMETRIC_SUCCESS
+            } else if (Build.VERSION.SDK_INT == 29) {
+                val bm = ctx.getSystemService(BiometricManager::class.java)
+                bm != null && bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
+            } else {
+                ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Fingerprint / face prompt from the phone. Calls [onResult] with true only when it succeeds. */
+    fun promptBiometric(title: String, onResult: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < 28) {
+            onResult(false)
+            return
+        }
+        try {
+            val executor = ContextCompat.getMainExecutor(ctx)
+            val builder = BiometricPrompt.Builder(ctx)
+                .setTitle(title)
+                .setSubtitle("Cove Up")
+                .setNegativeButton("Use PIN or pattern", executor) { _, _ -> onResult(false) }
+            if (Build.VERSION.SDK_INT >= 30) {
+                builder.setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.BIOMETRIC_STRONG,
+                )
+            }
+            builder.build().authenticate(
+                CancellationSignal(),
+                executor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        onResult(true)
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        onResult(false)
+                    }
+                },
+            )
+        } catch (e: Exception) {
+            onResult(false)
+        }
+    }
+
+    fun toggleBiometric(on: Boolean) {
+        if (!on) {
+            security.biometric = false
+            refreshSecurity()
+            return
+        }
+        if (!security.enabled) {
+            toast("Set a PIN or pattern first")
+            return
+        }
+        if (!biometricAvailable()) {
+            toast("No fingerprint or face is set up on this phone")
+            return
+        }
+        promptBiometric("Turn on fingerprint / face unlock") { ok ->
+            if (ok) {
+                security.biometric = true
+                refreshSecurity()
+            }
+        }
+    }
+
+    fun chooseAutoLock(sec: Int) {
+        security.autoLockSec = sec
+        refreshSecurity()
+    }
+
+    fun chooseSecureScreen(on: Boolean) {
+        security.secureScreen = on
+        refreshSecurity()
+        applySecure()
+    }
+
+    private fun applySecure() {
+        if (security.secureScreen) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    fun lockoutSeconds(): Int {
+        val left = lockoutUntil - SystemClock.elapsedRealtime()
+        return if (left > 0) ((left + 999) / 1000).toInt() else 0
+    }
+
+    fun tryPin(pin: String): Boolean {
+        if (lockoutSeconds() > 0) return false
+        return afterAttempt(security.checkPin(pin))
+    }
+
+    fun tryPattern(dots: List<Int>): Boolean {
+        if (lockoutSeconds() > 0) return false
+        return afterAttempt(security.checkPattern(dots))
+    }
+
+    private fun afterAttempt(ok: Boolean): Boolean {
+        if (ok) {
+            failCount = 0
+            unlock()
+        } else {
+            failCount++
+            if (failCount >= 5) {
+                failCount = 0
+                lockoutUntil = SystemClock.elapsedRealtime() + 30_000L
+            }
+        }
+        return ok
+    }
+
+    fun unlock() {
+        locked = false
+        val shared = pendingShared
+        pendingShared = null
+        if (shared != null) onSharedIn(shared)
+    }
+
+    private fun closeOverlays() {
+        menu = null
+        confirm = null
+        nameRequest = null
+        addSheetOpen = false
+        securityMenu = null
+        themeDialog = false
+        formatDialog = false
+        autoLockDialog = false
+        linkRequest = null
+        movingFile = null
+        if (importStep != ImportStep.None) cancelImport()
+    }
+
+    fun lockNow() {
+        if (!security.enabled) return
+        closeOverlays()
+        locked = true
+    }
+
+    fun onBackground() {
+        leftAt = SystemClock.elapsedRealtime()
+    }
+
+    fun onForeground() {
+        if (security.enabled && !locked && !externalLaunch) {
+            val awaySec = (SystemClock.elapsedRealtime() - leftAt) / 1000L
+            if (awaySec >= security.autoLockSec) lockNow()
+        }
+        externalLaunch = false
+        maybeAutoBackup()
+    }
+
+    // ---------------- backups ----------------
+
+    fun refreshBackups() {
+        manualBackups = backupStore.list(backupStore.manualDir).map { BackupInfo(it, false) }
+        autoBackups = backupStore.list(backupStore.autoDir).map { BackupInfo(it, true) }
+    }
+
+    private fun stamp(): String = SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date())
+
+    fun askCreateBackup() {
+        nameRequest = NameRequest(
+            title = "Backup name",
+            initial = "Backup ${stamp()}",
+            okLabel = "Create",
+            validate = { n -> if (vault.sanitize(n).isEmpty()) "Enter a name" else null },
+            onSave = { n -> createBackup(n) },
+        )
+    }
+
+    private fun createBackup(name: String) {
+        if (vault.folderDirs().isEmpty()) {
+            toast("Nothing to back up yet")
+            return
+        }
+        launchIO {
+            val f = withContext(Dispatchers.IO) { backupStore.createManual(name) }
+            refreshBackups()
+            toast(if (f != null) "Backup created" else "Couldn't create the backup")
+        }
+    }
+
+    fun downloadBackup(b: BackupInfo) {
+        pendingSave = b.file
+        externalLaunch = true
+        launchCreateFile(b.file.name)
+    }
+
+    fun askDeleteBackup(b: BackupInfo) {
+        confirm = Confirm(
+            title = "Delete backup",
+            text = "Are you sure you want to delete this?\n\n${b.name}",
+            okLabel = "Delete",
+            danger = true,
+        ) {
+            b.file.delete()
+            refreshBackups()
+            toast("Deleted")
+        }
+    }
+
+    fun askRestoreBackup(b: BackupInfo) {
+        confirm = Confirm(
+            title = "Restore backup",
+            text = "Restore \"${b.name}\"?\n\nFiles are put back into their folders. Nothing that is already in Cove Up is overwritten.",
+            okLabel = "Restore",
+            danger = false,
+        ) {
+            launchIO {
+                val n = withContext(Dispatchers.IO) { b.file.inputStream().use { vault.restoreZip(it) } }
+                refresh()
+                toast("Restored $n file(s)")
+            }
+        }
+    }
+
+    fun restorePick() {
+        externalLaunch = true
+        launchRestore()
+    }
+
+    fun chooseAutoBackup(on: Boolean) {
+        autoBackupOn = on
+        prefs.autoBackup = on
+        if (on) maybeAutoBackup()
+    }
+
+    /** Once a day, when the app is opened: make an automatic backup (the oldest of 5 is replaced). */
+    private fun maybeAutoBackup() {
+        if (!autoBackupOn || autoRunning) return
+        val now = System.currentTimeMillis()
+        if (now - prefs.lastAutoBackup < 24L * 60L * 60L * 1000L) return
+        if (vault.allFiles().isEmpty()) return
+        autoRunning = true
+        scope.launch {
+            try {
+                val f = withContext(Dispatchers.IO) { backupStore.createAuto() }
+                if (f != null) {
+                    prefs.lastAutoBackup = System.currentTimeMillis()
+                    lastAutoBackupAt = prefs.lastAutoBackup
+                }
+                refreshBackups()
+            } finally {
+                autoRunning = false
+            }
+        }
+    }
+
     // ---------------- misc ----------------
 
     fun copyText(label: String, text: String) {
@@ -493,6 +857,7 @@ class AppState(val activity: Activity) {
     }
 
     private fun startPrint(file: File, name: String) {
+        externalLaunch = true
         try {
             val pm = ctx.getSystemService(Context.PRINT_SERVICE) as PrintManager
             pm.print(name, FilePrintAdapter(file, name), null)
@@ -510,12 +875,13 @@ class AppState(val activity: Activity) {
     }
 
     fun buildNumber(): Long = try {
-        ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
+        PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
     } catch (e: Exception) {
         1L
     }
 
     fun openUrl(url: String) {
+        externalLaunch = true
         try {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (e: Exception) {

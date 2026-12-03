@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
@@ -58,7 +59,12 @@ fun CoveUpApp(s: AppState) {
 
         BackHandler(enabled = s.stack.isNotEmpty()) { s.pop() }
 
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val brush = LocalBackdrop.current
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (brush != null) Modifier.background(brush) else Modifier.background(MaterialTheme.colorScheme.background)),
+        ) {
             val top = s.stack.lastOrNull()
             Crossfade(targetState = top, label = "route") { r ->
                 when (r) {
@@ -67,9 +73,13 @@ fun CoveUpApp(s: AppState) {
                     is Route.Viewer -> ViewerScreen(s, r.folder, r.file)
                     Route.About -> AboutScreen(s)
                     Route.Coffee -> CoffeeScreen(s)
+                    Route.Backups -> BackupScreen(s)
+                    Route.SetupPin -> SetupPinScreen(s)
+                    Route.SetupPattern -> SetupPatternScreen(s)
                 }
             }
             Overlays(s)
+            if (s.locked) LockScreen(s)
             if (!splashDone) Splash { splashDone = true }
         }
     }
@@ -78,7 +88,7 @@ fun CoveUpApp(s: AppState) {
 @Composable
 private fun MainShell(s: AppState) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (LocalBackdrop.current != null) Color.Transparent else MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 val items = listOf(

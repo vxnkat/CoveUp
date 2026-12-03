@@ -51,6 +51,16 @@ class MainActivity : ComponentActivity() {
         addOnNewIntentListener { handleIncoming(it) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (::state.isInitialized) state.onForeground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (::state.isInitialized) state.onBackground()
+    }
+
     private fun handleIncoming(i: Intent?) {
         if (i == null) return
         val uris = ArrayList<Uri>()
