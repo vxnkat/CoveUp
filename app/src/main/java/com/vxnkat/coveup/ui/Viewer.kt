@@ -15,7 +15,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -40,6 +42,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -86,7 +89,9 @@ import com.adamglin.phosphoricons.regular.ShareFat
 import com.adamglin.phosphoricons.regular.Trash
 import com.vxnkat.coveup.AppState
 import com.vxnkat.coveup.MenuTarget
+import com.vxnkat.coveup.data.DocxData
 import com.vxnkat.coveup.data.Kind
+import com.vxnkat.coveup.data.readDocx
 import com.vxnkat.coveup.data.kindOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -212,6 +217,24 @@ private fun ImageViewer(s: AppState, file: File, zoom: MutableFloatState, chrome
     var box by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(zoom.floatValue) { if (zoom.floatValue <= 1f) offset = Offset.Zero }
 
+    // Changes the zoom so the point under [focus] stays under the finger.
+    fun zoomAround(focus: Offset, newScale: Float, pan: Offset) {
+        val old = zoom.floatValue
+        val sc = newScale.coerceIn(1f, 6f)
+        if (sc <= 1f) {
+            zoom.floatValue = 1f
+            offset = Offset.Zero
+            return
+        }
+        val c = focus - Offset(box.width / 2f, box.height / 2f)
+        val r = sc / old
+        val o = c - (c - offset) * r + pan
+        val mx = box.width * (sc - 1f) / 2f
+        val my = box.height * (sc - 1f) / 2f
+        zoom.floatValue = sc
+        offset = Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -219,21 +242,14 @@ private fun ImageViewer(s: AppState, file: File, zoom: MutableFloatState, chrome
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { chrome.value = !chrome.value },
-                    onDoubleTap = { zoom.floatValue = if (zoom.floatValue > 1.05f) 1f else 2.5f },
+                    onDoubleTap = { pos ->
+                        zoomAround(pos, if (zoom.floatValue > 1.05f) 1f else 2.5f, Offset.Zero)
+                    },
                 )
             }
             .pointerInput(Unit) {
-                detectTransformGestures { _, pan, z, _ ->
-                    val sc = (zoom.floatValue * z).coerceIn(1f, 6f)
-                    zoom.floatValue = sc
-                    if (sc <= 1f) {
-                        offset = Offset.Zero
-                    } else {
-                        val mx = box.width * (sc - 1f) / 2f
-                        val my = box.height * (sc - 1f) / 2f
-                        val o = offset + pan
-                        offset = Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
-                    }
+                detectTransformGestures { centroid, pan, z, _ ->
+                    zoomAround(centroid, zoom.floatValue * z, pan)
                 }
             },
         contentAlignment = Alignment.Center,
@@ -257,6 +273,12 @@ private fun ImageViewer(s: AppState, file: File, zoom: MutableFloatState, chrome
 }
 
 // ------------------------------------------------------------------ PDF
+
+private class Focal {
+    var x = -1f
+    var y = -1f
+    var pinching = false
+}
 
 @Composable
 private fun PdfViewer(file: File, zoom: MutableFloatState, chrome: MutableState<Boolean>, topPad: Dp, bottomPad: Dp) {
@@ -283,32 +305,50 @@ private fun PdfViewer(file: File, zoom: MutableFloatState, chrome: MutableState<
     val screenW = LocalConfiguration.current.screenWidthDp
     val density = LocalDensity.current.density
     val renderPx = minOf((screenW * density * 2.5f).toInt(), 2000)
-    val viewportPx = screenW * density
     val hs = rememberScrollState()
+    val listState = rememberLazyListState()
+    val focal = remember { Focal() }
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
     var prev by remember { mutableFloatStateOf(1f) }
 
-    // keep the middle of the screen in place while zooming
+    // After the pages have changed size, scroll so the spot under the fingers stays there.
     LaunchedEffect(zoom.floatValue) {
         val sc = zoom.floatValue
         if (prev != sc) {
             androidx.compose.runtime.withFrameNanos { }
-            val target = ((hs.value + viewportPx / 2f) * (sc / prev) - viewportPx / 2f).toInt().coerceAtLeast(0)
-            hs.scrollTo(if (sc <= 1f) 0 else target)
+            val ratio = sc / prev
             prev = sc
+            val fx = if (focal.x < 0f) viewport.width / 2f else focal.x
+            val fy = if (focal.y < 0f) viewport.height / 2f else focal.y
+            if (!focal.pinching) {
+                focal.x = -1f
+                focal.y = -1f
+            }
+            if (sc <= 1f) {
+                hs.scrollTo(0)
+            } else {
+                hs.scrollTo(((hs.value + fx) * ratio - fx).toInt().coerceAtLeast(0))
+            }
+            listState.scrollBy((listState.firstVisibleItemScrollOffset + fy) * (ratio - 1f))
         }
     }
 
     Box(
         Modifier
             .fillMaxSize()
+            .onSizeChanged { viewport = it }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { chrome.value = !chrome.value },
-                    onDoubleTap = { zoom.floatValue = if (zoom.floatValue > 1.05f) 1f else 2.5f },
+                    onDoubleTap = { pos ->
+                        focal.x = pos.x
+                        focal.y = pos.y
+                        zoom.floatValue = if (zoom.floatValue > 1.05f) 1f else 2.5f
+                    },
                 )
             }
             .pointerInput(Unit) {
-                // two-finger pinch zoom; one finger is left alone so the pages can scroll
+                // two-finger pinch zoom around the fingers; one finger is left alone so the pages can scroll
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var ev: PointerEvent
@@ -316,10 +356,19 @@ private fun PdfViewer(file: File, zoom: MutableFloatState, chrome: MutableState<
                         ev = awaitPointerEvent(PointerEventPass.Initial)
                         if (ev.changes.size >= 2) {
                             val z = ev.calculateZoom()
-                            if (z != 1f) zoom.floatValue = (zoom.floatValue * z).coerceIn(1f, 5f)
+                            val c = ev.calculateCentroid(useCurrent = true)
+                            if (z != 1f) {
+                                focal.pinching = true
+                                if (c != Offset.Unspecified) {
+                                    focal.x = c.x
+                                    focal.y = c.y
+                                }
+                                zoom.floatValue = (zoom.floatValue * z).coerceIn(1f, 5f)
+                            }
                             ev.changes.forEach { it.consume() }
                         }
                     } while (ev.changes.any { it.pressed })
+                    focal.pinching = false
                 }
             }
             .horizontalScroll(hs),
@@ -328,6 +377,7 @@ private fun PdfViewer(file: File, zoom: MutableFloatState, chrome: MutableState<
             Modifier
                 .width((screenW * zoom.floatValue).dp)
                 .fillMaxHeight(),
+            state = listState,
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = topPad, bottom = bottomPad),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -380,8 +430,6 @@ private fun renderPage(r: PdfRenderer, index: Int, width: Int): Bitmap? {
 
 // ------------------------------------------------------------------ Word / text
 
-private class DocxData(val text: String, val images: List<Bitmap>)
-
 @Composable
 private fun DocxViewer(file: File, chrome: MutableState<Boolean>, topPad: Dp, bottomPad: Dp) {
     val data by produceState<DocxData?>(null, file) {
@@ -421,51 +469,6 @@ private fun DocxViewer(file: File, chrome: MutableState<Boolean>, topPad: Dp, bo
         }
     }
 }
-
-/** A .docx is a zip: text lives in word/document.xml, pictures in word/media/. */
-private fun readDocx(file: File): DocxData {
-    return try {
-        ZipFile(file).use { z ->
-            val sb = StringBuilder()
-            val entry = z.getEntry("word/document.xml")
-            if (entry != null) {
-                val xml = z.getInputStream(entry).bufferedReader().use { it.readText() }
-                val para = Regex("<w:p[ >].*?</w:p>", RegexOption.DOT_MATCHES_ALL)
-                val token = Regex("<w:t(?:\\s[^>]*)?>(.*?)</w:t>|<w:tab/>|<w:br/>", RegexOption.DOT_MATCHES_ALL)
-                for (p in para.findAll(xml)) {
-                    for (m in token.findAll(p.value)) {
-                        when {
-                            m.value.startsWith("<w:tab") -> sb.append('\t')
-                            m.value.startsWith("<w:br") -> sb.append('\n')
-                            else -> sb.append(unescape(m.groupValues[1]))
-                        }
-                    }
-                    sb.append("\n\n")
-                }
-            }
-            val images = ArrayList<Bitmap>()
-            val names = z.entries().toList()
-                .map { it.name }
-                .filter { it.startsWith("word/media/") && kindOf(it) == Kind.IMAGE }
-                .sorted()
-            for (n in names.take(12)) {
-                val bytes = z.getInputStream(z.getEntry(n)).use { it.readBytes() }
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                var sample = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
-                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.let { images.add(it) }
-            }
-            DocxData(sb.toString().trim(), images)
-        }
-    } catch (e: Exception) {
-        DocxData("", emptyList())
-    }
-}
-
-private fun unescape(s: String): String =
-    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 
 @Composable
 private fun TextViewer(file: File, chrome: MutableState<Boolean>, topPad: Dp, bottomPad: Dp) {

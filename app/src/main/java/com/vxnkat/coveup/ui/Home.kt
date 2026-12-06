@@ -90,16 +90,6 @@ fun HomeTab(s: AppState) {
                 }
             }
         }
-        if (s.allFiles.isNotEmpty()) {
-            item { SectionLabel("Recent") }
-            items(s.allFiles.take(8)) { f ->
-                FileRow(
-                    s, f, showFolder = true,
-                    onClick = { s.open(f.folder, f.name) },
-                    onLong = { s.menu = MenuTarget.FileMenu(f.folder, f.name) },
-                )
-            }
-        }
     }
 }
 

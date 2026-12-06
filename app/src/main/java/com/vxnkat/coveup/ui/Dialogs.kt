@@ -56,6 +56,7 @@ import com.adamglin.phosphoricons.regular.ShareFat
 import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.Files
 import com.vxnkat.coveup.AppState
+import com.vxnkat.coveup.data.fmtSize
 import com.vxnkat.coveup.ImportStep
 import com.vxnkat.coveup.MenuTarget
 
@@ -233,8 +234,28 @@ fun Overlays(s: AppState) {
         )
     }
 
+    // ---- import: upload separately or make one file? ----
+    if (s.importStep == ImportStep.Choice) ImportChoiceDialog(s)
+    if (s.importStep == ImportStep.MergeConfirm) MergeConfirmDialog(s)
+    if (s.importStep == ImportStep.MergeFormat) MergeFormatDialog(s)
+
     // ---- import: which format? ----
     if (s.importStep == ImportStep.Format) ImportFormatDialog(s)
+
+    // ---- a backup: restore / rename / download / delete ----
+    s.backupMenu?.let { b ->
+        ActionSheet(
+            title = b.name,
+            subtitle = "${fmtDate(b.modified)} · ${fmtTime(b.modified)} · ${fmtSize(b.size)} · ${b.fileCount} file${if (b.fileCount == 1) "" else "s"}",
+            actions = listOf(
+                SheetAction(PhosphorIcons.Regular.Archive, "Restore this backup", "Adds the files back, nothing is overwritten") { s.askRestoreBackup(b) },
+                SheetAction(PhosphorIcons.Regular.PencilSimple, "Rename") { s.askRenameBackup(b) },
+                SheetAction(PhosphorIcons.Regular.DownloadSimple, "Download", "Save a copy anywhere on your phone") { s.downloadBackup(b) },
+                SheetAction(PhosphorIcons.Regular.Trash, "Delete", danger = true) { s.askDeleteBackup(b) },
+            ),
+            onDismiss = { s.backupMenu = null },
+        )
+    }
 
     // ---- PIN / pattern: change or remove ----
     when (s.securityMenu) {

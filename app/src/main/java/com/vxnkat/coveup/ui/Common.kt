@@ -72,6 +72,8 @@ fun folderTint(name: String, dark: Boolean): Color {
 
 fun fmtDate(ms: Long): String = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(ms))
 
+fun fmtTime(ms: Long): String = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(Date(ms))
+
 @Composable
 fun isDarkBg(): Boolean = MaterialTheme.colorScheme.background.red < 0.5f
 

@@ -120,7 +120,7 @@ private fun BackupRow(s: AppState, b: BackupInfo) {
             .padding(bottom = 10.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .clickable { s.askRestoreBackup(b) }
+            .clickable { s.backupMenu = b }
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -138,10 +138,10 @@ private fun BackupRow(s: AppState, b: BackupInfo) {
         Column(Modifier.weight(1f)) {
             Text(b.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "${fmtDate(b.modified)} · ${fmtSize(b.size)}",
+                "${fmtDate(b.modified)} · ${fmtTime(b.modified)}\n${fmtSize(b.size)} · ${b.fileCount} file${if (b.fileCount == 1) "" else "s"}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
             )
         }
         IconButton(onClick = { s.downloadBackup(b) }) { Icon(PhosphorIcons.Regular.DownloadSimple, "Download") }

@@ -39,6 +39,7 @@ import com.vxnkat.coveup.Route
 import com.vxnkat.coveup.data.fmtSize
 
 const val GITHUB_URL = "https://github.com/vxnkat"
+const val RELEASES_URL = "https://github.com/vxnkat/CoverUp/releases"
 const val UPI_ID = "venkatraj.param@okhdfcbank"
 
 @Composable
@@ -132,6 +133,10 @@ fun SettingsTab(s: AppState) {
             Panel {
                 SettingRow(PhosphorIcons.Regular.Info, "About this app", "v${s.versionName()}") { s.push(Route.About) }
                 SettingRow(PhosphorIcons.Regular.GithubLogo, "Source code", "vxnkat") { s.askOpenUrl("GitHub", GITHUB_URL) }
+                SettingRow(PhosphorIcons.Regular.DownloadSimple, "Check for updates", "Releases") {
+                    s.askOpenUrl("the releases page", RELEASES_URL)
+                }
+                SettingRow(PhosphorIcons.Regular.Info, "App tour") { s.showTour = true }
                 SettingRow(PhosphorIcons.Regular.Coffee, "Buy me a coffee", divider = false) { s.push(Route.Coffee) }
             }
         }

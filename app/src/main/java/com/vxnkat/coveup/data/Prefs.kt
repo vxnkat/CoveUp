@@ -23,4 +23,12 @@ class Prefs(ctx: Context) {
     var lastAutoBackup: Long
         get() = sp.getLong("lastAutoBackup", 0L)
         set(v) = sp.edit().putLong("lastAutoBackup", v).apply()
+
+    /** Version code the user has already been told about (0 = never seen the tour). */
+    var lastSeenVersion: Int
+        get() = sp.getInt("lastSeenVersion", 0)
+        set(v) = sp.edit().putInt("lastSeenVersion", v).apply()
+
+    /** True when an older version of the app already saved some settings. */
+    fun hasAnyKey(): Boolean = sp.all.isNotEmpty()
 }

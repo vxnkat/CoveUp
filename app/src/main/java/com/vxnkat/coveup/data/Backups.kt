@@ -5,11 +5,19 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.ZipFile
 
 class BackupInfo(val file: File, val auto: Boolean) {
     val name: String get() = file.name.removeSuffix(".zip")
     val size: Long get() = file.length()
     val modified: Long get() = file.lastModified()
+    val fileCount: Int = countFiles(file)
+}
+
+private fun countFiles(f: File): Int = try {
+    ZipFile(f).use { z -> z.entries().asSequence().count { !it.isDirectory } }
+} catch (e: Exception) {
+    0
 }
 
 /**
@@ -41,6 +49,14 @@ class BackupStore(ctx: Context, private val vault: Vault) {
         }
         val stamp = SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date())
         return writeZip(vault.unique(autoDir, "Auto backup $stamp.zip"))
+    }
+
+    fun rename(file: File, rawName: String): Boolean {
+        val n = vault.sanitize(rawName)
+        if (n.isEmpty()) return false
+        val target = File(file.parentFile, "$n.zip")
+        if (target.exists()) return target.absolutePath == file.absolutePath
+        return file.renameTo(target)
     }
 
     private fun writeZip(target: File): File? {

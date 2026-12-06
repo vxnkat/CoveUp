@@ -47,6 +47,7 @@ import com.adamglin.phosphoricons.regular.Archive
 import com.adamglin.phosphoricons.regular.Camera
 import com.adamglin.phosphoricons.regular.Coffee
 import com.adamglin.phosphoricons.regular.CopySimple
+import com.adamglin.phosphoricons.regular.DownloadSimple
 import com.adamglin.phosphoricons.regular.FilePdf
 import com.adamglin.phosphoricons.regular.FolderSimple
 import com.adamglin.phosphoricons.regular.GithubLogo
@@ -132,6 +133,9 @@ fun AboutScreen(s: AppState) {
             Reveal(14) {
                 Panel {
                     SettingRow(PhosphorIcons.Regular.GithubLogo, "Source on GitHub", "vxnkat") { s.askOpenUrl("GitHub", GITHUB_URL) }
+                    SettingRow(PhosphorIcons.Regular.DownloadSimple, "Check for updates", "Releases") {
+                        s.askOpenUrl("the releases page", RELEASES_URL)
+                    }
                     SettingRow(PhosphorIcons.Regular.Coffee, "Buy me a coffee", divider = false) { s.push(Route.Coffee) }
                 }
             }

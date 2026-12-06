@@ -238,3 +238,104 @@ fun AutoLockDialog(s: AppState) {
         }
     }
 }
+
+
+/** More than one file picked: upload them one by one, or make a single file? */
+@Composable
+fun ImportChoiceDialog(s: AppState) {
+    val total = s.incomingCount()
+    val canMerge = s.mergeableCount() >= 2
+    Dialog(onDismissRequest = { s.cancelImport() }) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(22.dp)) {
+                Text("Add $total files", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "How do you want to save them?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (s.allIncomingImages()) {
+                        "Tip: photos of one document work best as a single multi-page PDF."
+                    } else {
+                        "Tip: pictures, PDFs, Word and text files can all be combined into one PDF."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = { s.importSeparately() },
+                    modifier = Modifier.fillMaxWidth().height(62.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.onSurface,
+                        contentColor = MaterialTheme.colorScheme.surface,
+                    ),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Upload to folder")
+                        Text("Keep them as separate files", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { s.askMergeConfirm() },
+                    enabled = canMerge,
+                    modifier = Modifier.fillMaxWidth().height(62.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.5.dp, if (canMerge) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Make in one file")
+                        Text(
+                            if (canMerge) "Combine them into a single file" else "Needs 2 or more pictures, PDFs, Word or text files",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = { s.cancelImport() }, modifier = Modifier.align(Alignment.End)) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MergeConfirmDialog(s: AppState) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { s.backToChoice() },
+        title = { Text("Make one file") },
+        text = { Text("Are you sure you want to upload the files as a single file?") },
+        confirmButton = {
+            TextButton(onClick = { s.confirmMerge() }) { Text("Yes", color = MaterialTheme.colorScheme.onSurface) }
+        },
+        dismissButton = {
+            TextButton(onClick = { s.backToChoice() }) { Text("No", color = MaterialTheme.colorScheme.onSurface) }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+    )
+}
+
+/** Only shown when every picked file is a picture. */
+@Composable
+fun MergeFormatDialog(s: AppState) {
+    PickerShell("Combine as", "Pick the format for the single file", "Cancel", { s.cancelImport() }) {
+        OptionRow(
+            selected = false,
+            title = "PDF",
+            sub = "Suggested: one multi-page PDF",
+            onClick = { s.chooseMergeFormat(ImageFormat.PDF) },
+        ) { FormatBadge(ImageFormat.PDF) }
+        OptionRow(
+            selected = false,
+            title = "DOCX",
+            sub = "One Word file, a picture on every page",
+            onClick = { s.chooseMergeFormat(ImageFormat.DOCX) },
+        ) { FormatBadge(ImageFormat.DOCX) }
+    }
+}

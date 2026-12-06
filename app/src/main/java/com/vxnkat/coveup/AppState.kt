@@ -65,7 +65,7 @@ sealed interface MenuTarget {
 
 class Incoming(val uri: Uri, val name: String, val temp: File? = null)
 
-enum class ImportStep { None, Folder, Format }
+enum class ImportStep { None, Choice, Folder, Format, MergeConfirm, MergeFormat }
 
 class LinkRequest(val title: String, val text: String, val url: String)
 
@@ -126,6 +126,9 @@ class AppState(val activity: Activity) {
     var autoLockSec by mutableIntStateOf(security.autoLockSec)
     var secureOn by mutableStateOf(security.secureScreen)
     var securityMenu by mutableStateOf<String?>(null)
+    var backupMenu by mutableStateOf<BackupInfo?>(null)
+    var showTour by mutableStateOf(false)
+    var showWhatsNew by mutableStateOf(false)
     var autoLockDialog by mutableStateOf(false)
 
     // ---- backups ----
@@ -153,13 +156,35 @@ class AppState(val activity: Activity) {
     private var failCount = 0
     private var lockoutUntil = 0L
     private var autoRunning = false
+    private var mergeMode = false
 
     val thumbs = object : LruCache<String, Bitmap>(80) {}
+
+    // true when an older version of Cove Up was already used on this phone
+    private val returningUser = prefs.hasAnyKey() || vault.folderDirs().isNotEmpty()
 
     init {
         refresh()
         refreshBackups()
         applySecure()
+        val code = buildNumber().toInt()
+        val seen = prefs.lastSeenVersion
+        if (seen == 0 && !returningUser) {
+            showTour = true          // brand-new install: show the tour
+        } else if (seen < code) {
+            showWhatsNew = true      // updated app: show what is new, top right
+        }
+    }
+
+    fun finishTour() {
+        showTour = false
+        showWhatsNew = false
+        prefs.lastSeenVersion = buildNumber().toInt()
+    }
+
+    fun dismissWhatsNew() {
+        showWhatsNew = false
+        prefs.lastSeenVersion = buildNumber().toInt()
     }
 
     fun refresh() {
@@ -472,12 +497,93 @@ class AppState(val activity: Activity) {
         if (items.isEmpty()) return
         incoming = items
         chosenFolder = preset
+        mergeMode = false
+        if (items.size > 1) {
+            importStep = ImportStep.Choice   // upload separately, or make one file?
+        } else {
+            advanceImport()
+        }
+    }
+
+    fun incomingCount(): Int = incoming.size
+
+    fun allIncomingImages(): Boolean = incoming.isNotEmpty() && incoming.all { kindOf(it.name) == Kind.IMAGE }
+
+    /** How many of the picked files can go into a single combined file. */
+    fun mergeableCount(): Int = incoming.count {
+        when (kindOf(it.name)) {
+            Kind.IMAGE, Kind.PDF, Kind.TEXT -> true
+            Kind.DOC -> it.name.substringAfterLast('.', "").lowercase() == "docx"
+            Kind.OTHER -> false
+        }
+    }
+
+    fun importSeparately() = advanceImport()
+
+    fun askMergeConfirm() {
+        importStep = ImportStep.MergeConfirm
+    }
+
+    fun backToChoice() {
+        importStep = ImportStep.Choice
+    }
+
+    fun confirmMerge() {
+        mergeMode = true
         advanceImport()
+    }
+
+    fun chooseMergeFormat(fmt: ImageFormat) = askMergeName(fmt)
+
+    private fun startMergeFormat() {
+        if (allIncomingImages()) {
+            importStep = ImportStep.MergeFormat   // pictures only: PDF (suggested) or Word
+        } else {
+            askMergeName(ImageFormat.PDF)
+        }
+    }
+
+    private fun askMergeName(fmt: ImageFormat) {
+        importStep = ImportStep.None
+        nameRequest = NameRequest(
+            title = "Name the single file",
+            initial = "Combined ${stamp()}",
+            okLabel = "Combine",
+            validate = { n -> if (vault.sanitize(n).isEmpty()) "Enter a name" else null },
+            onSave = { n -> finishMerge(n, fmt) },
+        )
+    }
+
+    private fun finishMerge(name: String, fmt: ImageFormat) {
+        val items = incoming
+        val folderName = chosenFolder ?: return
+        launchIO {
+            val res = withContext(Dispatchers.IO) {
+                val dir = vault.folder(folderName)
+                val list = items.map { it.uri to it.name }
+                if (fmt == ImageFormat.DOCX) vault.mergeToDocx(list, dir, name) else vault.mergeToPdf(list, dir, name)
+            }
+            items.forEach { it.temp?.delete() }
+            incoming = emptyList()
+            chosenFolder = null
+            mergeMode = false
+            refresh()
+            val f = res.file
+            if (f != null) {
+                toast(if (res.skipped > 0) "Saved ${f.name} (${res.skipped} skipped)" else "Saved ${f.name}")
+            } else {
+                toast("Couldn't combine these files")
+            }
+        }
     }
 
     private fun advanceImport() {
         if (chosenFolder == null) {
             importStep = ImportStep.Folder
+            return
+        }
+        if (mergeMode) {
+            startMergeFormat()
             return
         }
         val hasImage = incoming.any { kindOf(it.name) == Kind.IMAGE }
@@ -499,6 +605,7 @@ class AppState(val activity: Activity) {
         incoming.forEach { it.temp?.delete() }
         incoming = emptyList()
         chosenFolder = null
+        mergeMode = false
         importStep = ImportStep.None
     }
 
@@ -692,7 +799,7 @@ class AppState(val activity: Activity) {
             failCount++
             if (failCount >= 5) {
                 failCount = 0
-                lockoutUntil = SystemClock.elapsedRealtime() + 30_000L
+                lockoutUntil = SystemClock.elapsedRealtime() + 15_000L
             }
         }
         return ok
@@ -711,6 +818,7 @@ class AppState(val activity: Activity) {
         nameRequest = null
         addSheetOpen = false
         securityMenu = null
+        backupMenu = null
         themeDialog = false
         formatDialog = false
         autoLockDialog = false
@@ -767,6 +875,27 @@ class AppState(val activity: Activity) {
             refreshBackups()
             toast(if (f != null) "Backup created" else "Couldn't create the backup")
         }
+    }
+
+    fun askRenameBackup(b: BackupInfo) {
+        nameRequest = NameRequest(
+            title = "Rename backup",
+            initial = b.name,
+            okLabel = "Rename",
+            validate = { n ->
+                val clean = vault.sanitize(n)
+                if (clean.isEmpty()) {
+                    "Enter a name"
+                } else if (clean != b.name && File(b.file.parentFile, "$clean.zip").exists()) {
+                    "A backup with this name already exists"
+                } else {
+                    null
+                }
+            },
+            onSave = { n ->
+                if (backupStore.rename(b.file, n)) refreshBackups() else toast("Couldn't rename")
+            },
+        )
     }
 
     fun downloadBackup(b: BackupInfo) {
@@ -851,6 +980,18 @@ class AppState(val activity: Activity) {
                     vault.imageToPdfFile(f.file, File(ctx.cacheDir, "share"))
                 }
                 if (pdf != null) startPrint(pdf, f.name) else toast("Couldn't prepare this for printing")
+            }
+            Kind.DOC, Kind.TEXT -> {
+                if (f.kind == Kind.DOC && f.file.extension.lowercase() != "docx") {
+                    toast("Printing isn't available for this file type")
+                } else {
+                    launchIO {
+                        val pdf = withContext(Dispatchers.IO) {
+                            vault.printablePdf(f.file, File(ctx.cacheDir, "share"))
+                        }
+                        if (pdf != null) startPrint(pdf, f.name) else toast("Couldn't prepare this for printing")
+                    }
+                }
             }
             else -> toast("Printing isn't available for this file type")
         }

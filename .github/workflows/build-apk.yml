@@ -26,9 +26,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # Optional: sign with your own key (add these 4 repository secrets).
-      # Without them the APK is signed with the debug key and still installs.
-      - name: Set up signing (optional)
+      # Every release must be signed with the SAME key, otherwise Android refuses to
+      # install a new version over the old one. Add the 4 repository secrets once
+      # (see README: "Signing").
+      - name: Check signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.tag != '' }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$IS_RELEASE" = "true" ]; then
+              echo "::error::No signing key found. Add the 4 repository secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) so every update can install over the old app. See README > Signing."
+              exit 1
+            fi
+            echo "::warning::No signing key found: this test APK is signed with a temporary debug key."
+          fi
+
+      - name: Set up signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

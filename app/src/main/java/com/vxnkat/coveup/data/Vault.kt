@@ -244,8 +244,166 @@ class Vault(private val ctx: Context) {
         return b
     }
 
-    /** A real, minimal Word file containing the picture on one page. */
+    // ---------- one file out of many ----------
+
+    class MergeResult(val file: File?, val used: Int, val skipped: Int)
+
+    private fun readTextUri(uri: Uri): String? {
+        val input = ctx.contentResolver.openInputStream(uri) ?: return null
+        return input.bufferedReader().use { r ->
+            val buf = CharArray(300_000)
+            val n = r.read(buf)
+            if (n > 0) String(buf, 0, n) else ""
+        }
+    }
+
+    private fun copyToCache(uri: Uri, ext: String): File? {
+        val input = ctx.contentResolver.openInputStream(uri) ?: return null
+        val tmp = File(ctx.cacheDir, "merge_${System.nanoTime()}$ext")
+        input.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+        return tmp
+    }
+
+    /** Pictures, PDFs, Word and text files become pages of ONE pdf. */
+    fun mergeToPdf(items: List<Pair<Uri, String>>, dir: File, rawName: String): MergeResult {
+        val b = PdfBuilder()
+        var used = 0
+        var skipped = 0
+        for ((uri, name) in items) {
+            var ok = false
+            try {
+                when (kindOf(name)) {
+                    Kind.IMAGE -> {
+                        val bmp = decode(uri, 2000)
+                        if (bmp != null) {
+                            b.addBitmap(bmp)
+                            bmp.recycle()
+                            ok = true
+                        }
+                    }
+                    Kind.PDF -> {
+                        val pfd = ctx.contentResolver.openFileDescriptor(uri, "r")
+                        if (pfd != null) {
+                            pfd.use { b.addPdf(it) }
+                            ok = true
+                        }
+                    }
+                    Kind.DOC -> {
+                        if (name.substringAfterLast('.', "").lowercase() == "docx") {
+                            val tmp = copyToCache(uri, ".docx")
+                            if (tmp != null) {
+                                val d = readDocx(tmp)
+                                tmp.delete()
+                                for (img in d.images) {
+                                    b.addBitmap(img)
+                                    img.recycle()
+                                }
+                                if (d.text.isNotBlank()) b.addText(d.text)
+                                ok = d.text.isNotBlank() || d.images.isNotEmpty()
+                            }
+                        }
+                    }
+                    Kind.TEXT -> {
+                        val t = readTextUri(uri)
+                        if (!t.isNullOrBlank()) {
+                            b.addText(t)
+                            ok = true
+                        }
+                    }
+                    Kind.OTHER -> {}
+                }
+            } catch (_: Exception) {
+                ok = false
+            }
+            if (ok) used++ else skipped++
+        }
+        if (b.pageCount == 0) {
+            b.close()
+            return MergeResult(null, used, skipped)
+        }
+        dir.mkdirs()
+        val base = sanitize(rawName).ifEmpty { "Combined" }
+        val out = unique(dir, "$base.pdf")
+        return try {
+            b.write(out)
+            MergeResult(out, used, skipped)
+        } catch (_: Exception) {
+            MergeResult(null, used, skipped)
+        }
+    }
+
+    /** Only for pictures: one Word file with a picture on every page. */
+    fun mergeToDocx(items: List<Pair<Uri, String>>, dir: File, rawName: String): MergeResult {
+        val imgs = ArrayList<DocxImage>()
+        var skipped = 0
+        for ((uri, name) in items) {
+            if (kindOf(name) != Kind.IMAGE) {
+                skipped++
+                continue
+            }
+            val bmp = decode(uri, 2400)
+            if (bmp == null) {
+                skipped++
+                continue
+            }
+            imgs.add(docxImage(bmp))
+            bmp.recycle()
+        }
+        if (imgs.isEmpty()) return MergeResult(null, 0, skipped)
+        dir.mkdirs()
+        val base = sanitize(rawName).ifEmpty { "Combined" }
+        val out = unique(dir, "$base.docx")
+        return try {
+            writeDocx(imgs, out)
+            MergeResult(out, imgs.size, skipped)
+        } catch (_: Exception) {
+            MergeResult(null, imgs.size, skipped)
+        }
+    }
+
+    /** A temporary PDF of a Word or text file, so it can be printed. */
+    fun printablePdf(src: File, dir: File): File? {
+        return try {
+            dir.mkdirs()
+            val b = PdfBuilder()
+            when (kindOf(src.name)) {
+                Kind.DOC -> {
+                    val d = readDocx(src)
+                    for (img in d.images) {
+                        b.addBitmap(img)
+                        img.recycle()
+                    }
+                    if (d.text.isNotBlank()) b.addText(d.text)
+                }
+                Kind.TEXT -> {
+                    val t = src.bufferedReader().use { r ->
+                        val buf = CharArray(300_000)
+                        val n = r.read(buf)
+                        if (n > 0) String(buf, 0, n) else ""
+                    }
+                    if (t.isNotBlank()) b.addText(t)
+                }
+                else -> {}
+            }
+            if (b.pageCount == 0) {
+                b.close()
+                return null
+            }
+            val out = File(dir, "print_${System.currentTimeMillis()}.pdf")
+            b.write(out)
+            out
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun bitmapToDocx(bmp: Bitmap, out: File) {
+        writeDocx(listOf(docxImage(bmp)), out)
+    }
+
+    private class DocxImage(val jpeg: ByteArray, val cx: Long, val cy: Long)
+
+    private fun docxImage(bmp: Bitmap): DocxImage {
         val jpg = ByteArrayOutputStream()
         flatten(bmp).compress(Bitmap.CompressFormat.JPEG, 90, jpg)
         var w = 5486400L // 6 inches in EMU
@@ -255,37 +413,50 @@ class Vault(private val ctx: Context) {
             h = maxH
             w = h * bmp.width / bmp.height
         }
-        val types = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        return DocxImage(jpg.toByteArray(), w, h)
+    }
+
+    private fun writeDocx(images: List<DocxImage>, out: File) {
+        val xmlHead = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        val relNs = "http://schemas.openxmlformats.org/package/2006/relationships"
+        val types = xmlHead +
             "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
             "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
             "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
             "<Default Extension=\"jpg\" ContentType=\"image/jpeg\"/>" +
             "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
             "</Types>"
-        val rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+        val rels = xmlHead +
+            "<Relationships xmlns=\"$relNs\">" +
             "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
             "</Relationships>"
-        val docRels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
-            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image1.jpg\"/>" +
-            "</Relationships>"
-        val doc = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        val docRels = StringBuilder(xmlHead)
+        docRels.append("<Relationships xmlns=\"$relNs\">")
+        val body = StringBuilder()
+        for ((i, img) in images.withIndex()) {
+            val n = i + 1
+            docRels.append("<Relationship Id=\"rId$n\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image$n.jpg\"/>")
+            body.append("<w:p>")
+            if (i > 0) body.append("<w:pPr><w:pageBreakBefore/></w:pPr>")
+            body.append("<w:r><w:drawing>")
+            body.append("<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">")
+            body.append("<wp:extent cx=\"${img.cx}\" cy=\"${img.cy}\"/>")
+            body.append("<wp:docPr id=\"$n\" name=\"Picture $n\"/>")
+            body.append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">")
+            body.append("<pic:pic><pic:nvPicPr><pic:cNvPr id=\"$n\" name=\"image$n.jpg\"/><pic:cNvPicPr/></pic:nvPicPr>")
+            body.append("<pic:blipFill><a:blip r:embed=\"rId$n\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>")
+            body.append("<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"${img.cx}\" cy=\"${img.cy}\"/></a:xfrm>")
+            body.append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>")
+            body.append("</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>")
+        }
+        docRels.append("</Relationships>")
+        val doc = xmlHead +
             "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" " +
             "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" " +
             "xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" " +
             "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" " +
             "xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
-            "<w:body><w:p><w:r><w:drawing>" +
-            "<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">" +
-            "<wp:extent cx=\"$w\" cy=\"$h\"/>" +
-            "<wp:docPr id=\"1\" name=\"Picture 1\"/>" +
-            "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
-            "<pic:pic><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"image1.jpg\"/><pic:cNvPicPr/></pic:nvPicPr>" +
-            "<pic:blipFill><a:blip r:embed=\"rId1\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>" +
-            "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"$w\" cy=\"$h\"/></a:xfrm>" +
-            "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>" +
-            "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>" +
+            "<w:body>" + body.toString() +
             "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>" +
             "<w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>" +
             "</w:sectPr></w:body></w:document>"
@@ -298,8 +469,8 @@ class Vault(private val ctx: Context) {
             put("[Content_Types].xml", types.toByteArray())
             put("_rels/.rels", rels.toByteArray())
             put("word/document.xml", doc.toByteArray())
-            put("word/_rels/document.xml.rels", docRels.toByteArray())
-            put("word/media/image1.jpg", jpg.toByteArray())
+            put("word/_rels/document.xml.rels", docRels.toString().toByteArray())
+            for ((i, img) in images.withIndex()) put("word/media/image${i + 1}.jpg", img.jpeg)
         }
     }
 

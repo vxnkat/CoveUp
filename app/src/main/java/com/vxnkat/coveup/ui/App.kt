@@ -79,6 +79,8 @@ fun CoveUpApp(s: AppState) {
                 }
             }
             Overlays(s)
+            if (splashDone && !s.locked && !s.showTour && s.showWhatsNew) WhatsNewPopup(s)
+            if (s.showTour && !s.locked) TourScreen(s)
             if (s.locked) LockScreen(s)
             if (!splashDone) Splash { splashDone = true }
         }
