@@ -20,8 +20,8 @@ android {
         applicationId = "com.vxnkat.coveup"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
     }
 
     if (keystorePropertiesFile.exists()) {
@@ -76,4 +76,5 @@ dependencies {
     implementation(libs.zxing.core)
     implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.zip4j)
 }

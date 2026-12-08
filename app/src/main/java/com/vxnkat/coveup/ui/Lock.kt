@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -198,7 +199,26 @@ fun PatternPad(resetKey: Int, error: Boolean, onComplete: (List<Int>) -> Unit, m
 @Composable
 fun LockScreen(s: AppState) {
     BackHandler(enabled = true) { s.activity.moveTaskToBack(true) }
+    AuthScreen(s, "Cove Up is locked", canCancel = false, onCancel = {}, onSuccess = { s.unlock() })
+}
 
+/** Asks for the app PIN / pattern / fingerprint before a locked folder opens. */
+@Composable
+fun GateScreen(s: AppState) {
+    val g = s.gate ?: return
+    BackHandler(enabled = true) { s.gate = null }
+    AuthScreen(
+        s, g.title, canCancel = true,
+        onCancel = { s.gate = null },
+        onSuccess = {
+            s.gate = null
+            g.onSuccess()
+        },
+    )
+}
+
+@Composable
+private fun AuthScreen(s: AppState, title: String, canCancel: Boolean, onCancel: () -> Unit, onSuccess: () -> Unit) {
     val brush = LocalBackdrop.current
     var method by remember { mutableIntStateOf(if (s.pinOn) 0 else 1) } // 0 = PIN, 1 = pattern
     var pin by remember { mutableStateOf("") }
@@ -218,14 +238,16 @@ fun LockScreen(s: AppState) {
     LaunchedEffect(Unit) {
         if (bioReady) {
             delay(350)
-            s.promptBiometric("Unlock Cove Up") { ok -> if (ok) s.unlock() }
+            s.promptBiometric("Unlock Cove Up") { ok -> if (ok) onSuccess() }
         }
     }
 
     val wait = if (now >= 0L) s.lockoutSeconds() else 0
 
     fun submitPin(value: String) {
-        if (!s.tryPin(value)) {
+        if (s.tryPin(value)) {
+            onSuccess()
+        } else {
             wrong = true
             pin = ""
         }
@@ -251,7 +273,7 @@ fun LockScreen(s: AppState) {
             Spacer(Modifier.height(36.dp))
             IconTile(72.dp)
             Spacer(Modifier.height(16.dp))
-            Text("Cove Up is locked", style = MaterialTheme.typography.headlineMedium)
+            Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text(
                 when {
@@ -292,6 +314,7 @@ fun LockScreen(s: AppState) {
                                 wrong = true
                             } else if (s.tryPattern(dots)) {
                                 wrong = false
+                                onSuccess()
                             } else {
                                 wrong = true
                             }
@@ -304,7 +327,7 @@ fun LockScreen(s: AppState) {
             Spacer(Modifier.height(16.dp))
             if (bioReady) {
                 TextButton(onClick = {
-                    s.promptBiometric("Unlock Cove Up") { ok -> if (ok) s.unlock() }
+                    s.promptBiometric("Unlock Cove Up") { ok -> if (ok) onSuccess() }
                 }) { Text("Use fingerprint / face", color = MaterialTheme.colorScheme.onBackground) }
             }
             if (s.pinOn && s.patternOn) {
@@ -314,6 +337,9 @@ fun LockScreen(s: AppState) {
                     pin = ""
                     reset++
                 }) { Text(if (method == 0) "Use pattern instead" else "Use PIN instead", color = MaterialTheme.colorScheme.onBackground) }
+            }
+            if (canCancel) {
+                TextButton(onClick = onCancel) { Text("Cancel", color = MaterialTheme.colorScheme.onBackground) }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -333,6 +359,7 @@ fun SetupPinScreen(s: AppState) {
         Column(
             Modifier
                 .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp),
@@ -394,6 +421,7 @@ fun SetupPatternScreen(s: AppState) {
         Column(
             Modifier
                 .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp),

@@ -2,6 +2,7 @@ package com.vxnkat.coveup.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,11 +42,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.CaretRight
+import com.adamglin.phosphoricons.regular.Check
+import com.adamglin.phosphoricons.regular.DotsThree
 import com.adamglin.phosphoricons.regular.FileDoc
 import com.adamglin.phosphoricons.regular.FileImage
 import com.adamglin.phosphoricons.regular.FilePdf
@@ -51,6 +57,7 @@ import com.adamglin.phosphoricons.regular.FileText
 import com.adamglin.phosphoricons.regular.Files
 import com.adamglin.phosphoricons.regular.FolderSimple
 import com.vxnkat.coveup.AppState
+import com.vxnkat.coveup.MenuTarget
 import com.vxnkat.coveup.data.FileInfo
 import com.vxnkat.coveup.data.FolderInfo
 import com.vxnkat.coveup.data.Kind
@@ -123,7 +130,7 @@ fun SectionLabel(text: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FolderCard(f: FolderInfo, modifier: Modifier, onClick: () -> Unit, onLong: () -> Unit) {
+fun FolderCard(f: FolderInfo, modifier: Modifier, onClick: () -> Unit, onLong: () -> Unit, locked: Boolean = false) {
     val haptic = LocalHapticFeedback.current
     val dark = isDarkBg()
     Column(
@@ -139,19 +146,23 @@ fun FolderCard(f: FolderInfo, modifier: Modifier, onClick: () -> Unit, onLong: (
             )
             .padding(16.dp),
     ) {
-        Box(
-            Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(folderTint(f.name, dark)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(PhosphorIcons.Regular.FolderSimple, null, Modifier.size(24.dp), tint = if (dark) Color.White else Color(0xFF0D0D0D))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(folderTint(f.name, dark)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(PhosphorIcons.Regular.FolderSimple, null, Modifier.size(24.dp), tint = if (dark) Color.White else Color(0xFF0D0D0D))
+            }
+            Spacer(Modifier.weight(1f))
+            if (locked) LockIcon(Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(14.dp))
         Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            "${f.count} item${if (f.count == 1) "" else "s"} · ${fmtSize(f.bytes)}",
+            if (locked) "Locked" else "${f.count} item${if (f.count == 1) "" else "s"} · ${fmtSize(f.bytes)}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -159,66 +170,189 @@ fun FolderCard(f: FolderInfo, modifier: Modifier, onClick: () -> Unit, onLong: (
     }
 }
 
+/** A round tick box used while selecting files. */
+@Composable
+fun SelectMark(on: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(if (on) accent else Color.Transparent)
+            .border(2.dp, if (on) accent else MaterialTheme.colorScheme.outline, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on) Icon(PhosphorIcons.Regular.Check, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onPrimary)
+    }
+}
+
+private val starColor = Color(0xFFF5B301)
+
+/** One file as a row. Tap opens, long-press starts selecting, the dots open the menu. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FileRow(s: AppState, f: FileInfo, showFolder: Boolean, onClick: () -> Unit, onLong: () -> Unit) {
+fun FileRow(s: AppState, f: FileInfo, showFolder: Boolean, pool: List<FileInfo>) {
     val haptic = LocalHapticFeedback.current
     val dark = isDarkBg()
+    val picked = s.selecting && s.keyOf(f) in s.selectedKeys
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .background(if (picked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
             .combinedClickable(
-                onClick = onClick,
+                onClick = { if (s.selecting) s.toggleSelect(f) else s.open(f.folder, f.name) },
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLong()
+                    if (s.selecting) s.toggleSelect(f) else s.startSelect(f, pool)
                 },
             )
-            .padding(12.dp),
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Thumb(s, f, dark)
+        Thumb(s, f, dark, Modifier.size(52.dp), 26.dp, 200)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    f.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (s.isFavourite(f)) {
+                    Spacer(Modifier.width(6.dp))
+                    StarIcon(Modifier.size(14.dp), true, starColor)
+                }
+            }
             val sub = buildString {
                 if (showFolder) append(f.folder).append(" · ")
-                append(f.file.extension.uppercase().ifEmpty { "FILE" })
+                append(f.title.substringAfterLast('.', "").uppercase().ifEmpty { "FILE" })
+                if (f.locked) append(" · Locked")
                 append(" · ").append(fmtSize(f.size))
                 append(" · ").append(fmtDate(f.modified))
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(PhosphorIcons.Regular.CaretRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.outline)
+        if (s.selecting) {
+            SelectMark(picked)
+            Spacer(Modifier.width(12.dp))
+        } else {
+            IconButton(onClick = { s.menu = MenuTarget.FileMenu(f.folder, f.name) }) {
+                Icon(PhosphorIcons.Regular.DotsThree, "More", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** One file as a card with a big picture (grid view). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FileCard(s: AppState, f: FileInfo, pool: List<FileInfo>, modifier: Modifier = Modifier) {
+    val haptic = LocalHapticFeedback.current
+    val dark = isDarkBg()
+    val picked = s.selecting && s.keyOf(f) in s.selectedKeys
+    Column(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (picked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+            .combinedClickable(
+                onClick = { if (s.selecting) s.toggleSelect(f) else s.open(f.folder, f.name) },
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (s.selecting) s.toggleSelect(f) else s.startSelect(f, pool)
+                },
+            ),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1.1f)) {
+            Thumb(s, f, dark, Modifier.fillMaxSize().padding(8.dp), 40.dp, 400)
+            Box(Modifier.align(Alignment.TopEnd).padding(14.dp)) {
+                if (s.selecting) SelectMark(picked) else if (s.isFavourite(f)) StarIcon(Modifier.size(18.dp), true, starColor)
+            }
+        }
+        Row(Modifier.padding(start = 12.dp, end = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(f.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    (if (f.locked) "Locked · " else "") + fmtSize(f.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            if (!s.selecting) {
+                IconButton(onClick = { s.menu = MenuTarget.FileMenu(f.folder, f.name) }) {
+                    Icon(PhosphorIcons.Regular.DotsThree, "More", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun Thumb(s: AppState, f: FileInfo, dark: Boolean) {
+private fun Thumb(s: AppState, f: FileInfo, dark: Boolean, modifier: Modifier, iconSize: Dp, px: Int) {
     val shape = RoundedCornerShape(14.dp)
-    if (f.kind == Kind.IMAGE) {
-        val key = f.file.absolutePath + f.modified
+    val ink = if (dark) Color.White else Color(0xFF0D0D0D)
+    if (f.locked) {
+        Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            LockIcon(Modifier.size(iconSize), ink)
+        }
+    } else if (f.kind == Kind.IMAGE) {
+        val key = f.file.absolutePath + f.modified + px
         val bmp by produceState<android.graphics.Bitmap?>(s.thumbs.get(key), key) {
             if (value == null) {
-                val b = withContext(Dispatchers.IO) { s.vault.decode(android.net.Uri.fromFile(f.file), 200) }
+                val b = withContext(Dispatchers.IO) { s.vault.decode(android.net.Uri.fromFile(f.file), px) }
                 if (b != null) s.thumbs.put(key, b)
                 value = b
             }
         }
-        Box(Modifier.size(52.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+        Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             val b = bmp
             if (b != null) {
-                Image(b.asImageBitmap(), null, Modifier.size(52.dp), contentScale = ContentScale.Crop)
+                Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
-                Icon(kindIcon(f.kind), null, Modifier.size(24.dp))
+                Icon(kindIcon(f.kind), null, Modifier.size(iconSize))
             }
         }
     } else {
-        Box(Modifier.size(52.dp).clip(shape).background(folderTint(f.kind.name, dark)), contentAlignment = Alignment.Center) {
-            Icon(kindIcon(f.kind), null, Modifier.size(26.dp), tint = if (dark) Color.White else Color(0xFF0D0D0D))
+        Box(modifier.clip(shape).background(folderTint(f.kind.name, dark)), contentAlignment = Alignment.Center) {
+            Icon(kindIcon(f.kind), null, Modifier.size(iconSize), tint = ink)
+        }
+    }
+}
+
+fun sortLabel(key: Int, desc: Boolean): String = when (key) {
+    0 -> if (desc) "Name Z-A" else "Name A-Z"
+    2 -> if (desc) "Size, largest" else "Size, smallest"
+    else -> if (desc) "Date, newest" else "Date, oldest"
+}
+
+/** A small row above a list: how many, the sort button and the list / grid switch. */
+@Composable
+fun ListControls(s: AppState, label: String, showGrid: Boolean = true) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(start = 4.dp),
+        )
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { s.sortDialog = true }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SortIcon(Modifier.size(18.dp), MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.width(6.dp))
+            Text(sortLabel(s.sortKey, s.sortDesc), style = MaterialTheme.typography.labelMedium)
+        }
+        if (showGrid) {
+            IconButton(onClick = { s.toggleGrid() }) {
+                if (s.gridView) ListIcon(Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface) else GridIcon(Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
 }

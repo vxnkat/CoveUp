@@ -64,10 +64,10 @@ fun TourScreen(s: AppState) {
     val pages = remember {
         listOf(
             TourPage({ IconTile(96.dp) }, "Welcome to Cove Up", "A private place on your phone for your important images, PDFs and documents. It works fully offline: nothing is ever uploaded."),
-            TourPage({ Icon(PhosphorIcons.Regular.FolderSimple, null, Modifier.size(56.dp), tint = ink) }, "Folders, like albums", "Tap + to create folders and keep every file in order. Long-press a folder or a file for more: rename, move, share, back up or delete."),
-            TourPage({ Icon(PhosphorIcons.Regular.Camera, null, Modifier.size(56.dp), tint = ink) }, "Add anything", "Import files or take a photo. Save images as PDF, JPG, PNG or DOCX. Picked several files? Upload them one by one, or make them one single file."),
+            TourPage({ Icon(PhosphorIcons.Regular.FolderSimple, null, Modifier.size(56.dp), tint = ink) }, "Folders, like albums", "Tap + to create folders and keep every file in order. Long-press a file to select many at once. Sort, star favourites, or lock a folder or a single file with a password."),
+            TourPage({ Icon(PhosphorIcons.Regular.Camera, null, Modifier.size(56.dp), tint = ink) }, "Add anything", "Import files or take a photo. Save images as PDF, JPG, PNG or DOCX. Scan paper documents with the camera, or pick several files and make them one single file."),
             TourPage({ Icon(PhosphorIcons.Regular.FilePdf, null, Modifier.size(56.dp), tint = ink) }, "Open it right here", "Images, PDFs, Word and text files open inside the app. Pinch to zoom, then print, save, share or delete from the bar at the bottom."),
-            TourPage({ Icon(PhosphorIcons.Regular.ShieldCheck, null, Modifier.size(56.dp), tint = ink) }, "Keep it safe", "Lock the app with a PIN, pattern, fingerprint or face in Settings > Security. Backups run daily, and you can also make your own in Backup Options."),
+            TourPage({ Icon(PhosphorIcons.Regular.ShieldCheck, null, Modifier.size(56.dp), tint = ink) }, "Keep it safe", "Lock the app with a PIN, pattern, fingerprint or face in Settings > Security. Backups run daily (you can add a password), and deleted files wait 30 days in the trash."),
         )
     }
     val pager = rememberPagerState(pageCount = { pages.size })
@@ -149,65 +149,6 @@ fun TourScreen(s: AppState) {
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) { Text(if (last) "Get started" else "Next") }
-        }
-    }
-}
-
-private val whatsNew = listOf(
-    "Pinch-zoom PDFs around your fingers",
-    "Several files? Make them one PDF",
-    "Rename backups, with time and file count",
-    "Print Word and text files",
-    "Check for updates in Settings",
-)
-
-/** Small card at the top right that tells people who updated what is new. */
-@Composable
-fun WhatsNewPopup(s: AppState) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(500)
-        visible = true
-    }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(top = 8.dp, end = 12.dp),
-        contentAlignment = Alignment.TopEnd,
-    ) {
-        AnimatedVisibility(visible = visible, enter = fadeIn() + slideInVertically { -it }) {
-            Column(
-                Modifier
-                    .width(290.dp)
-                    .shadow(14.dp, RoundedCornerShape(22.dp))
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(PhosphorIcons.Regular.Archive, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.width(10.dp))
-                    Text("New in v${s.versionName()}", style = MaterialTheme.typography.titleMedium)
-                }
-                Spacer(Modifier.height(8.dp))
-                for (line in whatsNew) {
-                    Text(
-                        "•  $line",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 2.dp),
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = {
-                        s.dismissWhatsNew()
-                        s.showTour = true
-                    }) { Text("Take the tour", color = MaterialTheme.colorScheme.onSurface) }
-                    TextButton(onClick = { s.dismissWhatsNew() }) { Text("Got it", color = MaterialTheme.colorScheme.onSurface) }
-                }
-            }
         }
     }
 }

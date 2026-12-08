@@ -31,4 +31,22 @@ class Prefs(ctx: Context) {
 
     /** True when an older version of the app already saved some settings. */
     fun hasAnyKey(): Boolean = sp.all.isNotEmpty()
+
+    /** Favourite files as "folder/name". */
+    var favourites: Set<String>
+        get() = HashSet(sp.getStringSet("favourites", emptySet()) ?: emptySet())
+        set(v) = sp.edit().putStringSet("favourites", HashSet(v)).apply()
+
+    /** 0 = name, 1 = date, 2 = size */
+    var sortKey: Int
+        get() = sp.getInt("sortKey", 1)
+        set(v) = sp.edit().putInt("sortKey", v).apply()
+
+    var sortDesc: Boolean
+        get() = sp.getBoolean("sortDesc", true)
+        set(v) = sp.edit().putBoolean("sortDesc", v).apply()
+
+    var gridView: Boolean
+        get() = sp.getBoolean("gridView", false)
+        set(v) = sp.edit().putBoolean("gridView", v).apply()
 }

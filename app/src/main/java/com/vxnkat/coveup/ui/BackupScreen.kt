@@ -138,7 +138,7 @@ private fun BackupRow(s: AppState, b: BackupInfo) {
         Column(Modifier.weight(1f)) {
             Text(b.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "${fmtDate(b.modified)} · ${fmtTime(b.modified)}\n${fmtSize(b.size)} · ${b.fileCount} file${if (b.fileCount == 1) "" else "s"}",
+                "${fmtDate(b.modified)} · ${fmtTime(b.modified)}\n${fmtSize(b.size)} · ${b.fileCount} file${if (b.fileCount == 1) "" else "s"}${if (b.encrypted) " · Password" else ""}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,

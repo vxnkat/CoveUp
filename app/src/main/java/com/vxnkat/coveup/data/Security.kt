@@ -30,6 +30,11 @@ class Security(ctx: Context) {
         get() = sp.getInt("auto_lock", 0)
         set(v) = sp.edit().putInt("auto_lock", v).apply()
 
+    /** Folders that ask for the app PIN / pattern / fingerprint before they open. */
+    var lockedFolders: Set<String>
+        get() = HashSet(sp.getStringSet("locked_folders", emptySet()) ?: emptySet())
+        set(v) = sp.edit().putStringSet("locked_folders", HashSet(v)).apply()
+
     var secureScreen: Boolean
         get() = sp.getBoolean("secure_screen", false)
         set(v) = sp.edit().putBoolean("secure_screen", v).apply()

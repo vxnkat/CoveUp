@@ -29,7 +29,14 @@ import androidx.core.content.FileProvider
 import com.vxnkat.coveup.data.FileInfo
 import com.vxnkat.coveup.data.BackupInfo
 import com.vxnkat.coveup.data.BackupStore
+import com.vxnkat.coveup.data.FileLock
 import com.vxnkat.coveup.data.FilePrintAdapter
+import com.vxnkat.coveup.data.LockResult
+import com.vxnkat.coveup.data.PdfBuilder
+import com.vxnkat.coveup.data.Scan
+import com.vxnkat.coveup.data.ScanPage
+import com.vxnkat.coveup.data.TrashItem
+import com.vxnkat.coveup.data.TrashStore
 import com.vxnkat.coveup.data.Security
 import com.vxnkat.coveup.data.FolderInfo
 import com.vxnkat.coveup.data.ImageFormat
@@ -50,12 +57,15 @@ import java.util.Locale
 
 sealed interface Route {
     data class Folder(val name: String) : Route
-    data class Viewer(val folder: String, val file: String) : Route
+    data class Viewer(val folder: String, val file: String, val temp: String? = null) : Route
     data object About : Route
     data object Coffee : Route
     data object Backups : Route
     data object SetupPin : Route
     data object SetupPattern : Route
+    data object Trash : Route
+    data object Storage : Route
+    data object Scan : Route
 }
 
 sealed interface MenuTarget {
@@ -65,7 +75,21 @@ sealed interface MenuTarget {
 
 class Incoming(val uri: Uri, val name: String, val temp: File? = null)
 
-enum class ImportStep { None, Choice, Folder, Format, MergeConfirm, MergeFormat }
+enum class ImportStep { None, Choice, Folder, Format, MergeConfirm, MergeOrder, MergeFormat }
+
+/** Asks for a password. [onSubmit] gets the typed text and a callback: call it with null when done, or with an error text. */
+class PasswordRequest(
+    val title: String,
+    val message: String,
+    val okLabel: String,
+    val confirm: Boolean = false,
+    val optional: Boolean = false,
+    val minLength: Int = 1,
+    val onSubmit: (String, (String?) -> Unit) -> Unit,
+)
+
+/** Asks for the app PIN / pattern / fingerprint before something private opens. */
+class Gate(val title: String, val onSuccess: () -> Unit)
 
 class LinkRequest(val title: String, val text: String, val url: String)
 
@@ -93,6 +117,7 @@ class AppState(val activity: Activity) {
     private val prefs = Prefs(ctx)
     val security = Security(ctx)
     val backupStore = BackupStore(ctx, vault)
+    val trashStore = TrashStore(ctx, vault)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val authority = "${ctx.packageName}.files"
 
@@ -131,6 +156,25 @@ class AppState(val activity: Activity) {
     var showWhatsNew by mutableStateOf(false)
     var autoLockDialog by mutableStateOf(false)
 
+    // ---- library: favourites, sorting, trash, locks, selecting, scanning ----
+    var trashItems by mutableStateOf<List<TrashItem>>(emptyList())
+    var favourites by mutableStateOf(prefs.favourites)
+    var sortKey by mutableIntStateOf(prefs.sortKey)
+    var sortDesc by mutableStateOf(prefs.sortDesc)
+    var gridView by mutableStateOf(prefs.gridView)
+    var sortDialog by mutableStateOf(false)
+    var lockedFolders by mutableStateOf(security.lockedFolders)
+    var unlockedFolders by mutableStateOf<Set<String>>(emptySet())
+    var gate by mutableStateOf<Gate?>(null)
+    var passwordRequest by mutableStateOf<PasswordRequest?>(null)
+    var selecting by mutableStateOf(false)
+    var selectedKeys by mutableStateOf<Set<String>>(emptySet())
+    var movingBulk by mutableStateOf<List<FileInfo>?>(null)
+    var scanPages by mutableStateOf<List<ScanPage>>(emptyList())
+    var scanIndex by mutableIntStateOf(0)
+    var scanSaveStep by mutableIntStateOf(0)
+    var incomingVersion by mutableIntStateOf(0)
+
     // ---- backups ----
     var manualBackups by mutableStateOf<List<BackupInfo>>(emptyList())
     var autoBackups by mutableStateOf<List<BackupInfo>>(emptyList())
@@ -157,6 +201,12 @@ class AppState(val activity: Activity) {
     private var lockoutUntil = 0L
     private var autoRunning = false
     private var mergeMode = false
+    private var selectionPool: List<FileInfo> = emptyList()
+    private var scanCapture = false
+    private var scanPick = false
+    private var pendingZipPassword: CharArray? = null
+    private var scanFolder: String? = null
+    private var scanAsPdf = true
 
     val thumbs = object : LruCache<String, Bitmap>(80) {}
 
@@ -167,6 +217,12 @@ class AppState(val activity: Activity) {
         refresh()
         refreshBackups()
         applySecure()
+        cleanTemp()
+        refreshTrash()
+        scope.launch {
+            withContext(Dispatchers.IO) { trashStore.purgeOld() }
+            refreshTrash()
+        }
         val code = buildNumber().toInt()
         val seen = prefs.lastSeenVersion
         if (seen == 0 && !returningUser) {
@@ -178,8 +234,16 @@ class AppState(val activity: Activity) {
 
     fun finishTour() {
         showTour = false
-        showWhatsNew = false
-        prefs.lastSeenVersion = buildNumber().toInt()
+        // after the tour, show what is new in this version (once)
+        showWhatsNew = prefs.lastSeenVersion < buildNumber().toInt()
+    }
+
+    private fun cleanTemp() {
+        try {
+            File(ctx.cacheDir, "share").deleteRecursively()
+            File(ctx.cacheDir, "scan").deleteRecursively()
+        } catch (_: Exception) {
+        }
     }
 
     fun dismissWhatsNew() {
@@ -210,10 +274,26 @@ class AppState(val activity: Activity) {
 
     // ---------------- navigation ----------------
 
-    fun push(r: Route) { stack.add(r) }
-    fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    fun push(r: Route) {
+        endSelect()
+        stack.add(r)
+    }
 
-    fun open(folder: String, file: String) = push(Route.Viewer(folder, file))
+    fun pop() {
+        endSelect()
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+    }
+
+    fun open(folder: String, file: String) {
+        if (FileLock.isLocked(file)) {
+            val info = infoOf(folder, file) ?: return
+            askDecrypt(info, "Unlock file", "Enter the password for \"${info.title}\".") { temp ->
+                push(Route.Viewer(folder, file, temp.absolutePath))
+            }
+        } else {
+            push(Route.Viewer(folder, file))
+        }
+    }
 
     fun fileOf(folder: String, name: String) = File(File(vault.root, folder), name)
 
@@ -250,7 +330,9 @@ class AppState(val activity: Activity) {
         )
     }
 
-    fun askRenameFolder(old: String) {
+    fun askRenameFolder(old: String) = guardFolder(old) { askRenameFolderNow(old) }
+
+    private fun askRenameFolderNow(old: String) {
         nameRequest = NameRequest(
             title = "Rename folder",
             initial = old,
@@ -261,10 +343,11 @@ class AppState(val activity: Activity) {
                     refresh()
                     // keep any open screen pointing at the right folder
                     val newName = vault.sanitize(n)
+                    renameFolderState(old, newName)
                     for (i in stack.indices) {
                         val r = stack[i]
                         if (r is Route.Folder && r.name == old) stack[i] = Route.Folder(newName)
-                        if (r is Route.Viewer && r.folder == old) stack[i] = Route.Viewer(newName, r.file)
+                        if (r is Route.Viewer && r.folder == old) stack[i] = Route.Viewer(newName, r.file, r.temp)
                     }
                 } else toast("Couldn't rename")
             },
@@ -278,21 +361,36 @@ class AppState(val activity: Activity) {
         return null
     }
 
-    fun askDeleteFolder(name: String) {
+    fun askDeleteFolder(name: String) = guardFolder(name) { askDeleteFolderNow(name) }
+
+    private fun askDeleteFolderNow(name: String) {
         confirm = Confirm(
             title = "Delete folder",
-            text = "Are you sure you want to delete this?\n\n$name and everything inside it will be removed from this phone.",
+            text = "Are you sure you want to delete this?\n\n$name and its files go to the trash for ${TrashStore.KEEP_DAYS} days.",
             okLabel = "Delete",
             danger = true,
         ) {
-            vault.deleteFolder(name)
-            stack.removeAll { (it is Route.Folder && it.name == name) || (it is Route.Viewer && it.folder == name) }
-            refresh()
-            toast("Deleted")
+            launchIO {
+                withContext(Dispatchers.IO) {
+                    vault.filesIn(vault.folder(name)).forEach { trashStore.add(it, name) }
+                    vault.deleteFolder(name)
+                }
+                lockedFolders = lockedFolders - name
+                security.lockedFolders = lockedFolders
+                unlockedFolders = unlockedFolders - name
+                favourites = favourites.filterNot { it.startsWith("$name/") }.toSet()
+                prefs.favourites = favourites
+                stack.removeAll { (it is Route.Folder && it.name == name) || (it is Route.Viewer && it.folder == name) }
+                refresh()
+                refreshTrash()
+                toast("Moved to the trash")
+            }
         }
     }
 
-    fun askShareFolder(name: String) {
+    fun askShareFolder(name: String) = guardFolder(name) { askShareFolderNow(name) }
+
+    private fun askShareFolderNow(name: String) {
         confirm = Confirm(
             title = "Share folder",
             text = "Are you sure you want to share this folder?\n\n$name will be zipped and sent to the app you choose.",
@@ -314,13 +412,17 @@ class AppState(val activity: Activity) {
     }
 
     // backup: user picks where to save the .zip
-    fun backupFolder(name: String) {
-        pendingZip = name
-        externalLaunch = true
-        launchCreateZip("$name.zip")
+    fun backupFolder(name: String) = guardFolder(name) {
+        askBackupPassword { pw ->
+            pendingZipPassword = pw
+            pendingZip = name
+            externalLaunch = true
+            launchCreateZip("$name.zip")
+        }
     }
 
     fun backupAll() {
+        pendingZipPassword = null
         pendingZip = ""
         externalLaunch = true
         launchCreateZip("CoveUp-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.zip")
@@ -329,11 +431,21 @@ class AppState(val activity: Activity) {
     fun onZipTarget(uri: Uri?) {
         val src = pendingZip
         pendingZip = null
-        if (uri == null || src == null) return
+        if (uri == null || src == null) {
+            pendingZipPassword = null
+            return
+        }
         launchIO {
             withContext(Dispatchers.IO) {
                 val out = ctx.contentResolver.openOutputStream(uri) ?: error("no stream")
-                out.use { if (src.isEmpty()) vault.zipAll(it) else vault.zipFolder(src, it) }
+                val pw = pendingZipPassword
+                out.use {
+                    if (pw != null && pw.isNotEmpty()) {
+                        if (src.isEmpty()) vault.zipAllEncrypted(it, pw) else vault.zipFolderEncrypted(src, it, pw)
+                    } else {
+                        if (src.isEmpty()) vault.zipAll(it) else vault.zipFolder(src, it)
+                    }
+                }
             }
             toast("Backup saved")
         }
@@ -342,12 +454,53 @@ class AppState(val activity: Activity) {
     fun restore(uri: Uri?) {
         if (uri == null) return
         launchIO {
-            val n = withContext(Dispatchers.IO) {
+            val tmp = withContext(Dispatchers.IO) {
+                val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+                val f = File(dir, "restore_${System.nanoTime()}.zip")
                 val input = ctx.contentResolver.openInputStream(uri) ?: error("no stream")
-                input.use { vault.restoreZip(it) }
+                input.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                f
             }
-            refresh()
-            toast("Restored $n file(s)")
+            val encrypted = withContext(Dispatchers.IO) { vault.isEncryptedZip(tmp) }
+            if (encrypted) {
+                askZipPassword(tmp, deleteAfter = true)
+            } else {
+                val n = withContext(Dispatchers.IO) { tmp.inputStream().use { vault.restoreZip(it) } }
+                tmp.delete()
+                refresh()
+                toast("Restored $n file(s)")
+            }
+        }
+    }
+
+    private fun askZipPassword(file: File, deleteAfter: Boolean) {
+        passwordRequest = PasswordRequest("Password needed", "This backup is protected. Enter its password.", "Restore") { pw, done ->
+            scope.launch {
+                val n = withContext(Dispatchers.IO) { vault.restoreEncryptedZip(file, pw.toCharArray()) }
+                if (n < 0) {
+                    done("Wrong password")
+                } else {
+                    if (deleteAfter) file.delete()
+                    refresh()
+                    done(null)
+                    toast("Restored $n file(s)")
+                }
+            }
+        }
+    }
+
+    /** Optional password for a new backup. Skipping gives null. */
+    private fun askBackupPassword(onChoose: (CharArray?) -> Unit) {
+        passwordRequest = PasswordRequest(
+            title = "Protect with a password?",
+            message = "Optional. You will need this password to restore the backup. If you forget it, the backup cannot be opened.",
+            okLabel = "Protect",
+            confirm = true,
+            optional = true,
+            minLength = 4,
+        ) { pw, done ->
+            done(null)
+            onChoose(if (pw.isEmpty()) null else pw.toCharArray())
         }
     }
 
@@ -356,52 +509,131 @@ class AppState(val activity: Activity) {
     fun askDeleteFile(f: FileInfo) {
         confirm = Confirm(
             title = "Delete file",
-            text = "Are you sure you want to delete this?\n\n${f.name}",
+            text = "Are you sure you want to delete this?\n\n${f.title}\n\nIt stays in the trash for ${TrashStore.KEEP_DAYS} days.",
             okLabel = "Delete",
             danger = true,
         ) {
-            f.file.delete()
-            stack.removeAll { it is Route.Viewer && it.folder == f.folder && it.file == f.name }
-            refresh()
-            toast("Deleted")
+            if (f.locked) {
+                askVerifyFile(f.file, "Delete locked file", "Enter the password to move \"${f.title}\" to the trash.", "Delete") { trashFile(f) }
+            } else {
+                trashFile(f)
+            }
         }
+    }
+
+    /** Delete from the viewer of an unlocked file: the password was just typed, so no second question. */
+    fun askDeleteViewedLocked(folder: String, lockedName: String) {
+        val f = infoOf(folder, lockedName) ?: return
+        confirm = Confirm(
+            title = "Delete file",
+            text = "Are you sure you want to delete this?\n\n${f.title}\n\nIt stays in the trash for ${TrashStore.KEEP_DAYS} days.",
+            okLabel = "Delete",
+            danger = true,
+        ) { trashFile(f) }
+    }
+
+    /** Moves a file to the trash (it is kept for 30 days). */
+    fun trashFile(f: FileInfo, quiet: Boolean = false): Boolean {
+        val ok = trashStore.add(f.file, f.folder)
+        if (ok) {
+            fixFavourite(keyOf(f), null)
+            stack.removeAll { it is Route.Viewer && it.folder == f.folder && it.file == f.name }
+        }
+        refresh()
+        refreshTrash()
+        if (!quiet) toast(if (ok) "Moved to the trash" else "Couldn't delete this")
+        return ok
     }
 
     fun askShareFile(f: FileInfo) {
         confirm = Confirm(
             title = "Share file",
-            text = "Are you sure you want to share this file?\n\n${f.name}",
+            text = "Are you sure you want to share this file?\n\n${f.title}",
             okLabel = "Share",
             danger = false,
-        ) { sendFile(f.file, mimeOf(f.name)) }
+        ) {
+            if (f.locked) {
+                askDecrypt(f, "Unlock to share", "Enter the password for \"${f.title}\". The unlocked copy is what gets shared.") { temp ->
+                    sendFile(temp, mimeOf(temp.name))
+                }
+            } else {
+                sendFile(f.file, mimeOf(f.name))
+            }
+        }
     }
 
     fun askRenameFile(f: FileInfo) {
         nameRequest = NameRequest(
             title = "Rename file",
-            initial = f.file.nameWithoutExtension,
+            initial = File(f.title).nameWithoutExtension,
             okLabel = "Rename",
             validate = { n -> if (vault.sanitize(n).isEmpty()) "Enter a name" else null },
             onSave = { n ->
-                if (vault.renameFile(f.file, n)) {
+                val oldKey = keyOf(f)
+                val newFile: File? = if (f.locked) {
+                    val ext = f.title.substringAfterLast('.', "")
+                    var plain = vault.sanitize(n)
+                    if (plain.isNotEmpty() && !plain.contains('.') && ext.isNotEmpty()) plain += ".$ext"
+                    val target = File(f.file.parentFile, plain + "." + FileLock.EXT)
+                    if (plain.isNotEmpty() && !target.exists() && f.file.renameTo(target)) target else null
+                } else {
+                    if (vault.renameFile(f.file, n)) {
+                        var name = vault.sanitize(n)
+                        if (!name.contains('.') && f.file.extension.isNotEmpty()) name += "." + f.file.extension
+                        File(f.file.parentFile, name)
+                    } else null
+                }
+                if (newFile != null) {
+                    fixFavourite(oldKey, "${f.folder}/${newFile.name}")
                     refresh()
                     stack.removeAll { it is Route.Viewer && it.folder == f.folder && it.file == f.name }
-                } else toast("Couldn't rename")
+                } else {
+                    toast("Couldn't rename")
+                }
             },
         )
     }
 
     fun moveFileTo(folder: String) {
+        val bulk = movingBulk
+        if (bulk != null) {
+            movingBulk = null
+            var ok = 0
+            for (f in bulk) {
+                val moved = vault.moveFile(f.file, folder)
+                if (moved != null) {
+                    ok++
+                    fixFavourite(keyOf(f), "$folder/${moved.name}")
+                }
+            }
+            stack.removeAll { it is Route.Viewer && bulk.any { b -> b.folder == it.folder && b.name == it.file } }
+            endSelect()
+            refresh()
+            toast(if (ok == bulk.size) "Moved to $folder" else "Moved $ok of ${bulk.size}")
+            return
+        }
         val f = movingFile ?: return
         movingFile = null
-        if (vault.moveFile(f.file, folder)) {
+        val moved = vault.moveFile(f.file, folder)
+        if (moved != null) {
+            fixFavourite(keyOf(f), "$folder/${moved.name}")
             stack.removeAll { it is Route.Viewer && it.folder == f.folder && it.file == f.name }
             refresh()
             toast("Moved to $folder")
-        } else toast("Couldn't move")
+        } else {
+            toast("Couldn't move")
+        }
     }
 
     fun saveFileToDevice(f: FileInfo) {
+        if (f.locked) {
+            askDecrypt(f, "Unlock to save", "Enter the password for \"${f.title}\". A normal, unlocked copy is saved.") { temp ->
+                pendingSave = temp
+                externalLaunch = true
+                launchCreateFile(temp.name)
+            }
+            return
+        }
         pendingSave = f.file
         externalLaunch = true
         launchCreateFile(f.name)
@@ -460,6 +692,11 @@ class AppState(val activity: Activity) {
     }
 
     fun onPicked(uris: List<Uri>) {
+        if (scanPick) {
+            scanPick = false
+            addScanPictures(uris)
+            return
+        }
         val items = uris.map { u -> Incoming(u, vault.nameWithExt(u, vault.displayName(u))) }
         beginImport(items, presetFolder)
     }
@@ -477,8 +714,10 @@ class AppState(val activity: Activity) {
         val f = cameraFile
         cameraFile = null
         if (f == null) return
+        val forScan = scanCapture
+        scanCapture = false
         if (ok && f.exists() && f.length() > 0) {
-            beginImport(listOf(Incoming(Uri.fromFile(f), f.name, f)), presetFolder)
+            if (forScan) addScanPage(f) else beginImport(listOf(Incoming(Uri.fromFile(f), f.name, f)), presetFolder)
         } else {
             f.delete()
         }
@@ -535,6 +774,20 @@ class AppState(val activity: Activity) {
 
     fun chooseMergeFormat(fmt: ImageFormat) = askMergeName(fmt)
 
+    fun incomingNames(): List<String> = incoming.map { it.name }
+
+    fun moveIncoming(index: Int, delta: Int) {
+        val to = index + delta
+        if (index !in incoming.indices || to !in incoming.indices) return
+        val list = incoming.toMutableList()
+        val item = list.removeAt(index)
+        list.add(to, item)
+        incoming = list
+        incomingVersion++
+    }
+
+    fun mergeOrderDone() = startMergeFormat()
+
     private fun startMergeFormat() {
         if (allIncomingImages()) {
             importStep = ImportStep.MergeFormat   // pictures only: PDF (suggested) or Word
@@ -583,7 +836,7 @@ class AppState(val activity: Activity) {
             return
         }
         if (mergeMode) {
-            startMergeFormat()
+            importStep = ImportStep.MergeOrder
             return
         }
         val hasImage = incoming.any { kindOf(it.name) == Kind.IMAGE }
@@ -794,7 +1047,6 @@ class AppState(val activity: Activity) {
     private fun afterAttempt(ok: Boolean): Boolean {
         if (ok) {
             failCount = 0
-            unlock()
         } else {
             failCount++
             if (failCount >= 5) {
@@ -824,12 +1076,23 @@ class AppState(val activity: Activity) {
         autoLockDialog = false
         linkRequest = null
         movingFile = null
+        movingBulk = null
+        passwordRequest = null
+        sortDialog = false
+        scanSaveStep = 0
         if (importStep != ImportStep.None) cancelImport()
     }
 
     fun lockNow() {
         if (!security.enabled) return
         closeOverlays()
+        gate = null
+        unlockedFolders = emptySet()
+        stack.removeAll {
+            (it is Route.Viewer && (it.temp != null || it.folder in lockedFolders)) ||
+                (it is Route.Folder && it.name in lockedFolders)
+        }
+        endSelect()
         locked = true
     }
 
@@ -861,17 +1124,15 @@ class AppState(val activity: Activity) {
             initial = "Backup ${stamp()}",
             okLabel = "Create",
             validate = { n -> if (vault.sanitize(n).isEmpty()) "Enter a name" else null },
-            onSave = { n -> createBackup(n) },
+            onSave = { n ->
+                if (vault.folderDirs().isEmpty()) toast("Nothing to back up yet") else askBackupPassword { pw -> createBackup(n, pw) }
+            },
         )
     }
 
-    private fun createBackup(name: String) {
-        if (vault.folderDirs().isEmpty()) {
-            toast("Nothing to back up yet")
-            return
-        }
+    private fun createBackup(name: String, password: CharArray?) {
         launchIO {
-            val f = withContext(Dispatchers.IO) { backupStore.createManual(name) }
+            val f = withContext(Dispatchers.IO) { backupStore.createManual(name, password) }
             refreshBackups()
             toast(if (f != null) "Backup created" else "Couldn't create the backup")
         }
@@ -924,10 +1185,14 @@ class AppState(val activity: Activity) {
             okLabel = "Restore",
             danger = false,
         ) {
-            launchIO {
-                val n = withContext(Dispatchers.IO) { b.file.inputStream().use { vault.restoreZip(it) } }
-                refresh()
-                toast("Restored $n file(s)")
+            if (b.encrypted) {
+                askZipPassword(b.file, deleteAfter = false)
+            } else {
+                launchIO {
+                    val n = withContext(Dispatchers.IO) { b.file.inputStream().use { vault.restoreZip(it) } }
+                    refresh()
+                    toast("Restored $n file(s)")
+                }
             }
         }
     }
@@ -961,6 +1226,578 @@ class AppState(val activity: Activity) {
             } finally {
                 autoRunning = false
             }
+        }
+    }
+
+    // ---------------- passwords for single files ----------------
+
+    /** Asks for the file's password and hands over an unlocked temporary copy. */
+    fun askDecrypt(f: FileInfo, title: String, message: String, onReady: (File) -> Unit) {
+        passwordRequest = PasswordRequest(title, message, "Unlock") { pw, done ->
+            scope.launch {
+                val dir = File(ctx.cacheDir, "share/u_${System.nanoTime()}").apply { mkdirs() }
+                val out = File(dir, f.title)
+                val r = withContext(Dispatchers.IO) { FileLock.decrypt(f.file, out, pw.toCharArray()) }
+                when (r) {
+                    LockResult.OK -> {
+                        done(null)
+                        onReady(out)
+                    }
+                    LockResult.WRONG_PASSWORD -> {
+                        dir.deleteRecursively()
+                        done("Wrong password")
+                    }
+                    LockResult.BROKEN -> {
+                        dir.deleteRecursively()
+                        done("This file is damaged")
+                    }
+                }
+            }
+        }
+    }
+
+    /** Only checks the password (nothing is unlocked). */
+    private fun askVerifyFile(file: File, title: String, message: String, okLabel: String, onOk: () -> Unit) {
+        passwordRequest = PasswordRequest(title, message, okLabel) { pw, done ->
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { FileLock.verify(file, pw.toCharArray()) }
+                if (ok) {
+                    done(null)
+                    onOk()
+                } else {
+                    done("Wrong password")
+                }
+            }
+        }
+    }
+
+    fun askLockFile(f: FileInfo) {
+        if (f.locked) return
+        passwordRequest = PasswordRequest(
+            title = "Lock file",
+            message = "Choose a password for \"${f.title}\". If you forget it, the file can never be opened again.",
+            okLabel = "Lock",
+            confirm = true,
+            minLength = 4,
+        ) { pw, done ->
+            scope.launch {
+                val parent = f.file.parentFile
+                if (parent == null) {
+                    done("Couldn't lock this file")
+                    return@launch
+                }
+                val dest = vault.unique(parent, f.file.name + "." + FileLock.EXT)
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        FileLock.encrypt(f.file, dest, pw.toCharArray())
+                        f.file.delete()
+                        true
+                    } catch (e: Exception) {
+                        dest.delete()
+                        false
+                    }
+                }
+                if (ok) {
+                    fixFavourite(keyOf(f), "${f.folder}/${dest.name}")
+                    stack.removeAll { it is Route.Viewer && it.folder == f.folder && it.file == f.name }
+                    done(null)
+                    refresh()
+                    toast("File locked")
+                } else {
+                    done("Couldn't lock this file")
+                }
+            }
+        }
+    }
+
+    fun askRemoveFileLock(f: FileInfo) {
+        if (!f.locked) return
+        passwordRequest = PasswordRequest("Remove lock", "Enter the password to unlock \"${f.title}\" for good.", "Remove lock") { pw, done ->
+            scope.launch {
+                val parent = f.file.parentFile
+                if (parent == null) {
+                    done("Couldn't unlock this file")
+                    return@launch
+                }
+                val dest = vault.unique(parent, f.title)
+                val r = withContext(Dispatchers.IO) { FileLock.decrypt(f.file, dest, pw.toCharArray()) }
+                when (r) {
+                    LockResult.OK -> {
+                        f.file.delete()
+                        fixFavourite(keyOf(f), "${f.folder}/${dest.name}")
+                        done(null)
+                        refresh()
+                        toast("Lock removed")
+                    }
+                    LockResult.WRONG_PASSWORD -> done("Wrong password")
+                    LockResult.BROKEN -> done("This file is damaged")
+                }
+            }
+        }
+    }
+
+    fun askChangeFilePassword(f: FileInfo) {
+        if (!f.locked) return
+        askDecrypt(f, "Change password", "Enter the current password for \"${f.title}\".") { temp ->
+            passwordRequest = PasswordRequest(
+                title = "New password",
+                message = "Choose a new password. If you forget it, the file can never be opened again.",
+                okLabel = "Change",
+                confirm = true,
+                minLength = 4,
+            ) { pw, done ->
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        try {
+                            val tmpOut = File(f.file.parentFile, f.file.name + ".tmp")
+                            FileLock.encrypt(temp, tmpOut, pw.toCharArray())
+                            f.file.delete()
+                            tmpOut.renameTo(f.file)
+                        } catch (e: Exception) {
+                            false
+                        }
+                    }
+                    temp.parentFile?.deleteRecursively()
+                    if (ok) {
+                        done(null)
+                        refresh()
+                        toast("Password changed")
+                    } else {
+                        done("Couldn't change the password")
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------- folder locks (app PIN / pattern / fingerprint) ----------------
+
+    fun folderHidden(name: String): Boolean = name in lockedFolders && name !in unlockedFolders
+
+    fun askGate(title: String, onSuccess: () -> Unit) {
+        if (!security.enabled) {
+            onSuccess()
+            return
+        }
+        gate = Gate(title, onSuccess)
+    }
+
+    /** Runs [block] right away, or after the PIN / pattern check when the folder is locked. */
+    fun guardFolder(name: String, block: () -> Unit) {
+        if (folderHidden(name)) {
+            askGate("Unlock \"$name\"") {
+                unlockedFolders = unlockedFolders + name
+                block()
+            }
+        } else {
+            block()
+        }
+    }
+
+    fun openFolder(name: String) = guardFolder(name) { push(Route.Folder(name)) }
+
+    fun lockFolder(name: String) {
+        if (!security.enabled) {
+            toast("Set a PIN or pattern in Settings > Security first")
+            return
+        }
+        lockedFolders = lockedFolders + name
+        security.lockedFolders = lockedFolders
+        unlockedFolders = unlockedFolders - name
+        stack.removeAll { (it is Route.Folder && it.name == name) || (it is Route.Viewer && it.folder == name) }
+        toast("Folder locked")
+    }
+
+    fun askRemoveFolderLock(name: String) {
+        askGate("Remove lock from \"$name\"") {
+            lockedFolders = lockedFolders - name
+            security.lockedFolders = lockedFolders
+            unlockedFolders = unlockedFolders - name
+            toast("Lock removed")
+        }
+    }
+
+    private fun renameFolderState(old: String, newName: String) {
+        favourites = favourites.map { if (it.startsWith("$old/")) "$newName/" + it.removePrefix("$old/") else it }.toSet()
+        prefs.favourites = favourites
+        if (old in lockedFolders) {
+            lockedFolders = lockedFolders - old + newName
+            security.lockedFolders = lockedFolders
+        }
+        if (old in unlockedFolders) unlockedFolders = unlockedFolders - old + newName
+    }
+
+    fun visibleFiles(): List<FileInfo> = allFiles.filter { !folderHidden(it.folder) }
+
+    // ---------------- favourites, sorting ----------------
+
+    fun keyOf(f: FileInfo): String = "${f.folder}/${f.name}"
+
+    fun isFavourite(f: FileInfo): Boolean = keyOf(f) in favourites
+
+    fun toggleFavourite(f: FileInfo) {
+        val k = keyOf(f)
+        favourites = if (k in favourites) favourites - k else favourites + k
+        prefs.favourites = favourites
+        toast(if (k in favourites) "Added to favourites" else "Removed from favourites")
+    }
+
+    private fun fixFavourite(oldKey: String, newKey: String?) {
+        if (oldKey !in favourites) return
+        favourites = if (newKey == null) favourites - oldKey else favourites - oldKey + newKey
+        prefs.favourites = favourites
+    }
+
+    fun favouriteFiles(): List<FileInfo> =
+        sortFiles(allFiles.filter { keyOf(it) in favourites && !folderHidden(it.folder) })
+
+    fun sortFiles(list: List<FileInfo>): List<FileInfo> {
+        val cmp: Comparator<FileInfo> = when (sortKey) {
+            0 -> Comparator { a, b -> a.title.compareTo(b.title, ignoreCase = true) }
+            2 -> Comparator { a, b -> a.size.compareTo(b.size) }
+            else -> Comparator { a, b -> a.modified.compareTo(b.modified) }
+        }
+        val sorted = list.sortedWith(cmp)
+        return if (sortDesc) sorted.reversed() else sorted
+    }
+
+    fun sortFolders(list: List<FolderInfo>): List<FolderInfo> {
+        val cmp: Comparator<FolderInfo> = when (sortKey) {
+            0 -> Comparator { a, b -> a.name.compareTo(b.name, ignoreCase = true) }
+            2 -> Comparator { a, b -> a.bytes.compareTo(b.bytes) }
+            else -> Comparator { a, b -> a.modified.compareTo(b.modified) }
+        }
+        val sorted = list.sortedWith(cmp)
+        return if (sortDesc) sorted.reversed() else sorted
+    }
+
+    fun chooseSort(key: Int) {
+        if (key == sortKey) {
+            sortDesc = !sortDesc
+        } else {
+            sortKey = key
+            sortDesc = key != 0
+        }
+        prefs.sortKey = sortKey
+        prefs.sortDesc = sortDesc
+    }
+
+    fun toggleGrid() {
+        gridView = !gridView
+        prefs.gridView = gridView
+    }
+
+    // ---------------- selecting many files ----------------
+
+    fun startSelect(f: FileInfo, pool: List<FileInfo>) {
+        selectionPool = pool
+        selecting = true
+        selectedKeys = setOf(keyOf(f))
+    }
+
+    fun toggleSelect(f: FileInfo) {
+        val k = keyOf(f)
+        selectedKeys = if (k in selectedKeys) selectedKeys - k else selectedKeys + k
+        if (selectedKeys.isEmpty()) selecting = false
+    }
+
+    fun selectAll() {
+        selectedKeys = selectionPool.map { keyOf(it) }.toSet()
+    }
+
+    fun endSelect() {
+        if (selecting || selectedKeys.isNotEmpty()) {
+            selecting = false
+            selectedKeys = emptySet()
+        }
+    }
+
+    fun selectedFiles(): List<FileInfo> = allFiles.filter { keyOf(it) in selectedKeys }
+
+    fun bulkMove() {
+        val list = selectedFiles()
+        if (list.isNotEmpty()) movingBulk = list
+    }
+
+    fun bulkShare() {
+        val all = selectedFiles()
+        val ok = all.filter { !it.locked }
+        if (ok.isEmpty()) {
+            toast(if (all.isEmpty()) "Nothing selected" else "Locked files can't be shared in bulk")
+            return
+        }
+        val skipped = all.size - ok.size
+        confirm = Confirm(
+            title = "Share files",
+            text = "Are you sure you want to share these ${ok.size} files?" +
+                (if (skipped > 0) "\n\n$skipped locked file(s) are left out." else ""),
+            okLabel = "Share",
+            danger = false,
+        ) {
+            sendFiles(ok.map { it.file })
+            endSelect()
+        }
+    }
+
+    fun bulkDelete() {
+        val all = selectedFiles()
+        val ok = all.filter { !it.locked }
+        if (ok.isEmpty()) {
+            toast(if (all.isEmpty()) "Nothing selected" else "Locked files must be deleted one by one")
+            return
+        }
+        val skipped = all.size - ok.size
+        confirm = Confirm(
+            title = "Delete files",
+            text = "Are you sure you want to delete this?\n\n${ok.size} files go to the trash for ${TrashStore.KEEP_DAYS} days." +
+                (if (skipped > 0) "\n\n$skipped locked file(s) are left out. Delete them one by one." else ""),
+            okLabel = "Delete",
+            danger = true,
+        ) {
+            ok.forEach { trashFile(it, quiet = true) }
+            endSelect()
+            toast("Moved ${ok.size} to the trash")
+        }
+    }
+
+    fun sendFiles(files: List<File>) {
+        externalLaunch = true
+        try {
+            val uris = ArrayList<Uri>(files.map { FileProvider.getUriForFile(ctx, authority, it) })
+            val i = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "*/*"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            ctx.startActivity(Intent.createChooser(i, "Share"))
+        } catch (e: Exception) {
+            toast("Couldn't share these")
+        }
+    }
+
+    // ---------------- trash ----------------
+
+    fun refreshTrash() {
+        trashItems = trashStore.list()
+    }
+
+    fun askRestoreTrash(item: TrashItem) {
+        if (item.locked) {
+            askVerifyFile(item.file, "Restore locked file", "Enter the password to restore \"${item.title}\".", "Restore") { restoreTrash(item) }
+        } else {
+            restoreTrash(item)
+        }
+    }
+
+    private fun restoreTrash(item: TrashItem) {
+        val f = trashStore.restore(item)
+        refresh()
+        refreshTrash()
+        toast(if (f != null) "Restored to ${item.folder}" else "Couldn't restore")
+    }
+
+    fun askDeleteForever(item: TrashItem) {
+        confirm = Confirm(
+            title = "Delete forever",
+            text = "Are you sure you want to delete this?\n\n${item.title} can't be brought back.",
+            okLabel = "Delete forever",
+            danger = true,
+        ) {
+            trashStore.delete(item)
+            refreshTrash()
+            toast("Deleted")
+        }
+    }
+
+    fun askEmptyTrash() {
+        if (trashItems.isEmpty()) {
+            toast("The trash is empty")
+            return
+        }
+        confirm = Confirm(
+            title = "Empty trash",
+            text = "Are you sure you want to delete this?\n\nEverything in the trash (${trashItems.size} files) is removed for good.",
+            okLabel = "Empty trash",
+            danger = true,
+        ) {
+            trashStore.empty()
+            refreshTrash()
+            toast("Trash emptied")
+        }
+    }
+
+    fun freeBytes(): Long = try {
+        ctx.filesDir.usableSpace
+    } catch (e: Exception) {
+        0L
+    }
+
+    // ---------------- scan documents ----------------
+
+    fun startScan() {
+        scanCapture = true
+        takePhoto(null)
+    }
+
+    fun startScanPick() {
+        scanPick = true
+        pickFiles(null)
+    }
+
+    private fun addScanPage(file: File) {
+        val dir = File(ctx.cacheDir, "scan").apply { mkdirs() }
+        val keep = File(dir, "p_${System.nanoTime()}.jpg")
+        if (!file.renameTo(keep)) {
+            file.copyTo(keep, overwrite = true)
+            file.delete()
+        }
+        scanPages = scanPages + ScanPage(keep)
+        scanIndex = scanPages.lastIndex
+        if (stack.lastOrNull() !is Route.Scan) push(Route.Scan)
+    }
+
+    private fun addScanPictures(uris: List<Uri>) {
+        launchIO {
+            val added = withContext(Dispatchers.IO) {
+                val dir = File(ctx.cacheDir, "scan").apply { mkdirs() }
+                val list = ArrayList<File>()
+                for (u in uris) {
+                    val name = vault.nameWithExt(u, vault.displayName(u))
+                    if (kindOf(name) != Kind.IMAGE) continue
+                    val f = File(dir, "p_${System.nanoTime()}.jpg")
+                    try {
+                        val input = ctx.contentResolver.openInputStream(u) ?: continue
+                        input.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                        list.add(f)
+                    } catch (e: Exception) {
+                        f.delete()
+                    }
+                }
+                list
+            }
+            if (added.isEmpty()) {
+                toast("Pick pictures to scan")
+                return@launchIO
+            }
+            scanPages = scanPages + added.map { ScanPage(it) }
+            scanIndex = scanPages.size - added.size
+            if (stack.lastOrNull() !is Route.Scan) push(Route.Scan)
+        }
+    }
+
+    private fun updateScan(index: Int, change: (ScanPage) -> ScanPage) {
+        val p = scanPages.getOrNull(index) ?: return
+        val list = scanPages.toMutableList()
+        list[index] = change(p)
+        scanPages = list
+    }
+
+    fun setScanCorner(index: Int, corner: Int, x: Float, y: Float) = updateScan(index) { p ->
+        val c = p.corners.toMutableList()
+        c[corner * 2] = x.coerceIn(0f, 1f)
+        c[corner * 2 + 1] = y.coerceIn(0f, 1f)
+        p.copy(corners = c)
+    }
+
+    fun setScanFilter(index: Int, filter: Int) = updateScan(index) { it.copy(filter = filter) }
+
+    fun rotateScan(index: Int) = updateScan(index) { it.copy(corners = ScanPage.DEFAULT_CORNERS, rot = (it.rot + 1) % 4) }
+
+    fun removeScanPage(index: Int) {
+        val p = scanPages.getOrNull(index) ?: return
+        p.file.delete()
+        scanPages = scanPages.filterIndexed { i, _ -> i != index }
+        scanIndex = scanIndex.coerceAtMost((scanPages.size - 1).coerceAtLeast(0))
+        if (scanPages.isEmpty()) stack.removeAll { it is Route.Scan }
+    }
+
+    fun askCancelScan() {
+        if (scanPages.isEmpty()) {
+            cancelScan()
+        } else {
+            confirm = Confirm(
+                title = "Discard scan",
+                text = "Are you sure you want to discard these ${scanPages.size} page(s)?",
+                okLabel = "Discard",
+                danger = true,
+            ) { cancelScan() }
+        }
+    }
+
+    private fun cancelScan() {
+        scanPages.forEach { it.file.delete() }
+        scanPages = emptyList()
+        scanIndex = 0
+        scanSaveStep = 0
+        stack.removeAll { it is Route.Scan }
+    }
+
+    fun askSaveScan() {
+        if (scanPages.isNotEmpty()) scanSaveStep = 1
+    }
+
+    fun chooseScanFolder(name: String) {
+        scanFolder = name
+        scanSaveStep = 2
+    }
+
+    fun chooseScanFormat(pdf: Boolean) {
+        scanAsPdf = pdf
+        scanSaveStep = 0
+        nameRequest = NameRequest(
+            title = "Name the scan",
+            initial = "Scan ${stamp()}",
+            okLabel = "Save",
+            validate = { n -> if (vault.sanitize(n).isEmpty()) "Enter a name" else null },
+            onSave = { n -> finishScan(n) },
+        )
+    }
+
+    private fun finishScan(name: String) {
+        val folderName = scanFolder ?: return
+        val pages = scanPages
+        val asPdf = scanAsPdf
+        launchIO {
+            val result = withContext(Dispatchers.IO) {
+                val dir = vault.folder(folderName)
+                val base = vault.sanitize(name).ifEmpty { "Scan" }
+                if (asPdf) {
+                    val b = PdfBuilder()
+                    for (p in pages) {
+                        val bmp = Scan.render(vault, p, 2400)
+                        if (bmp != null) {
+                            b.addBitmap(bmp)
+                            bmp.recycle()
+                        }
+                    }
+                    if (b.pageCount == 0) {
+                        b.close()
+                        null
+                    } else {
+                        val out = vault.unique(dir, "$base.pdf")
+                        b.write(out)
+                        out.name
+                    }
+                } else {
+                    var n = 0
+                    for ((i, p) in pages.withIndex()) {
+                        val bmp = Scan.render(vault, p, 3000)
+                        if (bmp != null) {
+                            val out = vault.unique(dir, if (pages.size == 1) "$base.jpg" else "$base ${i + 1}.jpg")
+                            out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                            bmp.recycle()
+                            n++
+                        }
+                    }
+                    if (n > 0) "$n picture(s)" else null
+                }
+            }
+            pages.forEach { it.file.delete() }
+            scanPages = emptyList()
+            scanIndex = 0
+            stack.removeAll { it is Route.Scan }
+            refresh()
+            toast(if (result != null) "Saved $result" else "Couldn't save the scan")
         }
     }
 

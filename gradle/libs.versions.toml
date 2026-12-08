@@ -8,6 +8,7 @@ phosphor = "1.0.0"
 zxing = "3.5.4"
 exif = "1.4.2"
 coroutines = "1.10.2"
+zip4j = "2.11.5"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -20,6 +21,7 @@ phosphor = { group = "com.adamglin", name = "phosphor-icon", version.ref = "phos
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exif" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

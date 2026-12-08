@@ -60,7 +60,14 @@ import com.vxnkat.coveup.data.fmtSize
 import com.vxnkat.coveup.ImportStep
 import com.vxnkat.coveup.MenuTarget
 
-class SheetAction(val icon: ImageVector, val label: String, val sub: String? = null, val danger: Boolean = false, val run: () -> Unit)
+class SheetAction(
+    val icon: ImageVector?,
+    val label: String,
+    val sub: String? = null,
+    val danger: Boolean = false,
+    val custom: (@Composable (androidx.compose.ui.graphics.Color) -> Unit)? = null,
+    val run: () -> Unit,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,7 +97,13 @@ fun ActionSheet(title: String, subtitle: String?, actions: List<SheetAction>, on
                         .padding(horizontal = 4.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(a.icon, null, Modifier.size(24.dp), tint = tint)
+                    val custom = a.custom
+                    val vector = a.icon
+                    if (custom != null) {
+                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { custom(tint) }
+                    } else if (vector != null) {
+                        Icon(vector, null, Modifier.size(24.dp), tint = tint)
+                    }
                     Spacer(Modifier.width(16.dp))
                     Column {
                         Text(a.label, style = MaterialTheme.typography.bodyLarge, color = tint)
@@ -111,15 +124,21 @@ fun Overlays(s: AppState) {
     when (val m = s.menu) {
         is MenuTarget.FolderMenu -> {
             val name = m.name
+            val isLocked = name in s.lockedFolders
             ActionSheet(
                 title = name,
-                subtitle = "Folder",
+                subtitle = if (isLocked) "Folder · locked" else "Folder",
                 actions = listOf(
-                    SheetAction(PhosphorIcons.Regular.FolderSimple, "Open") { s.push(com.vxnkat.coveup.Route.Folder(name)) },
+                    SheetAction(PhosphorIcons.Regular.FolderSimple, "Open") { s.openFolder(name) },
                     SheetAction(PhosphorIcons.Regular.PencilSimple, "Rename") { s.askRenameFolder(name) },
+                    if (isLocked) {
+                        SheetAction(null, "Remove lock", "Asks for your PIN, pattern or fingerprint", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.askRemoveFolderLock(name) }
+                    } else {
+                        SheetAction(null, "Lock folder", "Needs your PIN, pattern or fingerprint to open", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.lockFolder(name) }
+                    },
                     SheetAction(PhosphorIcons.Regular.ShareFat, "Share", "Send the folder as a ZIP") { s.askShareFolder(name) },
                     SheetAction(PhosphorIcons.Regular.Archive, "Backup as ZIP", "Choose where to save it") { s.backupFolder(name) },
-                    SheetAction(PhosphorIcons.Regular.Trash, "Delete", danger = true) { s.askDeleteFolder(name) },
+                    SheetAction(PhosphorIcons.Regular.Trash, "Delete", "Goes to the trash for 30 days", danger = true) { s.askDeleteFolder(name) },
                 ),
                 onDismiss = { s.menu = null },
             )
@@ -127,17 +146,35 @@ fun Overlays(s: AppState) {
         is MenuTarget.FileMenu -> {
             val info = s.infoOf(m.folder, m.file)
             if (info != null) {
+                val fav = s.isFavourite(info)
+                val actions = buildList {
+                    add(SheetAction(PhosphorIcons.Regular.Files, "Open") { s.open(info.folder, info.name) })
+                    add(
+                        SheetAction(null, "Select", "Pick several files", custom = { CheckCircleIcon(Modifier.size(24.dp), it) }) {
+                            s.startSelect(info, s.allFiles.filter { it.folder == info.folder })
+                        },
+                    )
+                    add(
+                        SheetAction(null, if (fav) "Remove from favourites" else "Add to favourites", custom = { StarIcon(Modifier.size(24.dp), fav, it) }) {
+                            s.toggleFavourite(info)
+                        },
+                    )
+                    add(SheetAction(PhosphorIcons.Regular.PencilSimple, "Rename") { s.askRenameFile(info) })
+                    add(SheetAction(PhosphorIcons.Regular.FolderSimplePlus, "Move to folder") { s.movingFile = info })
+                    if (info.locked) {
+                        add(SheetAction(null, "Change password", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.askChangeFilePassword(info) })
+                        add(SheetAction(null, "Remove lock", "Back to a normal file", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.askRemoveFileLock(info) })
+                    } else {
+                        add(SheetAction(null, "Lock with a password", "Encrypts this file", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.askLockFile(info) })
+                    }
+                    add(SheetAction(PhosphorIcons.Regular.ShareFat, "Share") { s.askShareFile(info) })
+                    add(SheetAction(PhosphorIcons.Regular.DownloadSimple, "Save to device", "Choose where to save a copy") { s.saveFileToDevice(info) })
+                    add(SheetAction(PhosphorIcons.Regular.Trash, "Delete", "Goes to the trash for 30 days", danger = true) { s.askDeleteFile(info) })
+                }
                 ActionSheet(
-                    title = info.name,
-                    subtitle = info.folder,
-                    actions = listOf(
-                        SheetAction(PhosphorIcons.Regular.Files, "Open") { s.open(info.folder, info.name) },
-                        SheetAction(PhosphorIcons.Regular.PencilSimple, "Rename") { s.askRenameFile(info) },
-                        SheetAction(PhosphorIcons.Regular.FolderSimplePlus, "Move to folder") { s.movingFile = info },
-                        SheetAction(PhosphorIcons.Regular.ShareFat, "Share") { s.askShareFile(info) },
-                        SheetAction(PhosphorIcons.Regular.DownloadSimple, "Save to device", "Choose where to save a copy") { s.saveFileToDevice(info) },
-                        SheetAction(PhosphorIcons.Regular.Trash, "Delete", danger = true) { s.askDeleteFile(info) },
-                    ),
+                    title = info.title,
+                    subtitle = if (info.locked) info.folder + " · locked" else info.folder,
+                    actions = actions,
                     onDismiss = { s.menu = null },
                 )
             }
@@ -151,6 +188,11 @@ fun Overlays(s: AppState) {
         val actions = buildList {
             add(SheetAction(PhosphorIcons.Regular.Files, "Import files", "Images, PDF, Word and more") { s.pickFiles(folder) })
             add(SheetAction(PhosphorIcons.Regular.Camera, "Take a photo", "Save straight into Cove Up") { s.takePhoto(folder) })
+            add(
+                SheetAction(null, "Scan a document", "Crop, brighten, save as PDF", custom = { ScanIcon(Modifier.size(24.dp), it) }) {
+                    s.startScan()
+                },
+            )
             if (folder == null) add(SheetAction(PhosphorIcons.Regular.FolderSimplePlus, "New folder") { s.askNewFolder() })
         }
         ActionSheet(
@@ -234,9 +276,39 @@ fun Overlays(s: AppState) {
         )
     }
 
+    // ---- move many files ----
+    s.movingBulk?.let { list ->
+        FolderPicker(
+            s = s,
+            title = "Move ${list.size} files to?",
+            onPick = { s.moveFileTo(it) },
+            onNew = { s.askNewFolder { name -> s.moveFileTo(name) } },
+            onDismiss = { s.movingBulk = null },
+        )
+    }
+
+    // ---- scan: where to save it, and as what ----
+    if (s.scanSaveStep == 1) {
+        FolderPicker(
+            s = s,
+            title = "Save the scan in?",
+            onPick = { s.chooseScanFolder(it) },
+            onNew = { s.askNewFolder { name -> s.chooseScanFolder(name) } },
+            onDismiss = { s.scanSaveStep = 0 },
+        )
+    }
+    if (s.scanSaveStep == 2) ScanFormatDialog(s)
+
+    // ---- sorting ----
+    if (s.sortDialog) SortDialog(s)
+
+    // ---- password questions ----
+    PasswordDialog(s)
+
     // ---- import: upload separately or make one file? ----
     if (s.importStep == ImportStep.Choice) ImportChoiceDialog(s)
     if (s.importStep == ImportStep.MergeConfirm) MergeConfirmDialog(s)
+    if (s.importStep == ImportStep.MergeOrder) MergeOrderDialog(s)
     if (s.importStep == ImportStep.MergeFormat) MergeFormatDialog(s)
 
     // ---- import: which format? ----

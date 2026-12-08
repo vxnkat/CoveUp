@@ -70,17 +70,22 @@ fun CoveUpApp(s: AppState) {
                 when (r) {
                     null -> MainShell(s)
                     is Route.Folder -> FolderScreen(s, r.name)
-                    is Route.Viewer -> ViewerScreen(s, r.folder, r.file)
+                    is Route.Viewer -> ViewerScreen(s, r.folder, r.file, r.temp)
                     Route.About -> AboutScreen(s)
                     Route.Coffee -> CoffeeScreen(s)
                     Route.Backups -> BackupScreen(s)
                     Route.SetupPin -> SetupPinScreen(s)
                     Route.SetupPattern -> SetupPatternScreen(s)
+                    Route.Trash -> TrashScreen(s)
+                    Route.Storage -> StorageScreen(s)
+                    Route.Scan -> ScanScreen(s)
                 }
             }
+            if (s.selecting && !s.locked) SelectionOverlay(s)
             Overlays(s)
-            if (splashDone && !s.locked && !s.showTour && s.showWhatsNew) WhatsNewPopup(s)
+            if (splashDone && !s.locked && !s.showTour && s.gate == null && s.showWhatsNew) WhatsNewDialog(s)
             if (s.showTour && !s.locked) TourScreen(s)
+            if (s.gate != null && !s.locked) GateScreen(s)
             if (s.locked) LockScreen(s)
             if (!splashDone) Splash { splashDone = true }
         }
@@ -116,7 +121,7 @@ private fun MainShell(s: AppState) {
             }
         },
         floatingActionButton = {
-            if (s.tab != 2) {
+            if (s.tab != 2 && !s.selecting) {
                 FloatingActionButton(
                     onClick = {
                         s.addSheetFolder = null

@@ -16,6 +16,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -231,5 +234,141 @@ fun ClockIcon(modifier: Modifier = Modifier, tint: Color = LocalContentColor.cur
         drawCircle(tint, radius = 8.5f * u, center = Offset(12f * u, 12f * u), style = Stroke(width = 1.8f * u))
         drawLine(tint, Offset(12f * u, 7f * u), Offset(12f * u, 12f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
         drawLine(tint, Offset(12f * u, 12f * u), Offset(15.5f * u, 14f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+    }
+}
+
+/** Padlock. Give it any size with Modifier.size(...). */
+@Composable
+fun LockIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val st = Stroke(width = 1.9f * u, cap = StrokeCap.Round)
+        drawArc(
+            color = tint, startAngle = 180f, sweepAngle = 180f, useCenter = false,
+            topLeft = Offset(7.5f * u, 4f * u), size = Size(9f * u, 9f * u), style = st,
+        )
+        drawLine(tint, Offset(7.5f * u, 8.5f * u), Offset(7.5f * u, 11f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+        drawLine(tint, Offset(16.5f * u, 8.5f * u), Offset(16.5f * u, 11f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+        drawRoundRect(color = tint, topLeft = Offset(5f * u, 11f * u), size = Size(14f * u, 9.5f * u), cornerRadius = CornerRadius(2.5f * u), style = st)
+        drawCircle(tint, radius = 1.3f * u, center = Offset(12f * u, 15.5f * u))
+    }
+}
+
+/** Star: outline or filled (favourites). */
+@Composable
+fun StarIcon(modifier: Modifier = Modifier.size(24.dp), filled: Boolean = false, tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val path = Path()
+        for (i in 0 until 10) {
+            val r = if (i % 2 == 0) 10f else 4.4f
+            val a = -PI / 2.0 + i * PI / 5.0
+            val x = (12f + r * cos(a).toFloat()) * u
+            val y = (12.8f + r * sin(a).toFloat()) * u
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        if (filled) {
+            drawPath(path, tint, style = Fill)
+        } else {
+            drawPath(path, tint, style = Stroke(width = 1.8f * u, join = StrokeJoin.Round))
+        }
+    }
+}
+
+/** Three lines getting shorter: sort. */
+@Composable
+fun SortIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val w = 1.9f * u
+        drawLine(tint, Offset(4f * u, 6.5f * u), Offset(20f * u, 6.5f * u), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(tint, Offset(4f * u, 12f * u), Offset(14f * u, 12f * u), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(tint, Offset(4f * u, 17.5f * u), Offset(9f * u, 17.5f * u), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+/** Four squares: grid view. */
+@Composable
+fun GridIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val st = Stroke(width = 1.8f * u)
+        for (r in 0..1) for (c in 0..1) {
+            drawRoundRect(
+                color = tint, topLeft = Offset((4f + c * 9f) * u, (4f + r * 9f) * u),
+                size = Size(7f * u, 7f * u), cornerRadius = CornerRadius(1.6f * u), style = st,
+            )
+        }
+    }
+}
+
+/** Lines with dots: list view. */
+@Composable
+fun ListIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val w = 1.9f * u
+        for (i in 0..2) {
+            val y = (6.5f + i * 5.5f) * u
+            drawCircle(tint, radius = 1.3f * u, center = Offset(5f * u, y))
+            drawLine(tint, Offset(9f * u, y), Offset(20f * u, y), strokeWidth = w, cap = StrokeCap.Round)
+        }
+    }
+}
+
+/** Corner brackets: scan a document. */
+@Composable
+fun ScanIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val w = 1.9f * u
+        fun corner(x: Float, y: Float, dx: Float, dy: Float) {
+            drawLine(tint, Offset(x * u, y * u), Offset((x + dx) * u, y * u), strokeWidth = w, cap = StrokeCap.Round)
+            drawLine(tint, Offset(x * u, y * u), Offset(x * u, (y + dy) * u), strokeWidth = w, cap = StrokeCap.Round)
+        }
+        corner(4f, 4f, 5f, 5f)
+        corner(20f, 4f, -5f, 5f)
+        corner(4f, 20f, 5f, -5f)
+        corner(20f, 20f, -5f, -5f)
+        drawLine(tint, Offset(7f * u, 12f * u), Offset(17f * u, 12f * u), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+/** Cross: close. */
+@Composable
+fun CloseIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val w = 2f * u
+        drawLine(tint, Offset(6f * u, 6f * u), Offset(18f * u, 18f * u), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(tint, Offset(18f * u, 6f * u), Offset(6f * u, 18f * u), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+/** Rotate arrow (scan). */
+@Composable
+fun RotateIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val w = 1.9f * u
+        drawArc(
+            color = tint, startAngle = -60f, sweepAngle = 290f, useCenter = false,
+            topLeft = Offset(5f * u, 5f * u), size = Size(14f * u, 14f * u), style = Stroke(width = w, cap = StrokeCap.Round),
+        )
+        drawLine(tint, Offset(15.5f * u, 3.5f * u), Offset(16.5f * u, 7.2f * u), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(tint, Offset(16.5f * u, 7.2f * u), Offset(12.8f * u, 8f * u), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+/** Circle with a tick: select. */
+@Composable
+fun CheckCircleIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val w = 1.9f * u
+        drawCircle(tint, radius = 9f * u, center = Offset(12f * u, 12f * u), style = Stroke(width = w))
+        drawLine(tint, Offset(8f * u, 12.5f * u), Offset(11f * u, 15.5f * u), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(tint, Offset(11f * u, 15.5f * u), Offset(16.5f * u, 9f * u), strokeWidth = w, cap = StrokeCap.Round)
     }
 }

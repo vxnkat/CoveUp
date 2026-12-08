@@ -30,6 +30,7 @@ import com.adamglin.phosphoricons.regular.Coffee
 import com.adamglin.phosphoricons.regular.DownloadSimple
 import com.adamglin.phosphoricons.regular.FileImage
 import com.adamglin.phosphoricons.regular.GithubLogo
+import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.Info
 import com.adamglin.phosphoricons.regular.Files
 import com.adamglin.phosphoricons.regular.ShieldCheck
@@ -83,6 +84,14 @@ fun SettingsTab(s: AppState) {
                     PhosphorIcons.Regular.FileImage, "Saving images",
                     s.imageFormat.label, divider = false,
                 ) { s.formatDialog = true }
+            }
+        }
+
+        item { SectionLabel("Library") }
+        item {
+            Panel {
+                SettingRow(PhosphorIcons.Regular.Trash, "Trash", "${s.trashItems.size} file${if (s.trashItems.size == 1) "" else "s"}") { s.push(Route.Trash) }
+                SettingRow(PhosphorIcons.Regular.Files, "Storage", fmtSize(s.usedBytes), divider = false) { s.push(Route.Storage) }
             }
         }
 

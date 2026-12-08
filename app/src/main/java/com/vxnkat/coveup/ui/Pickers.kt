@@ -21,21 +21,25 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.CaretRight
 import com.adamglin.phosphoricons.regular.Check
 import com.vxnkat.coveup.AppState
 import com.vxnkat.coveup.data.ImageFormat
@@ -337,5 +341,96 @@ fun MergeFormatDialog(s: AppState) {
             sub = "One Word file, a picture on every page",
             onClick = { s.chooseMergeFormat(ImageFormat.DOCX) },
         ) { FormatBadge(ImageFormat.DOCX) }
+    }
+}
+
+@Composable
+fun SortDialog(s: AppState) {
+    PickerShell("Sort by", "Tap the same choice again to flip the order", "Close", { s.sortDialog = false }) {
+        val names = listOf("Name", "Date", "Size")
+        for (k in 0..2) {
+            OptionRow(
+                selected = s.sortKey == k,
+                title = names[k],
+                sub = if (s.sortKey == k) sortLabel(k, s.sortDesc) else null,
+                onClick = { s.chooseSort(k) },
+            ) {
+                Box(
+                    Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = Alignment.Center,
+                ) { SortIcon(Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface) }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScanFormatDialog(s: AppState) {
+    PickerShell("Save scan as", "How should the pages be kept?", "Cancel", { s.scanSaveStep = 0 }) {
+        OptionRow(
+            selected = false,
+            title = "PDF",
+            sub = "Suggested: one PDF with all pages",
+            onClick = { s.chooseScanFormat(true) },
+        ) { FormatBadge(ImageFormat.PDF) }
+        OptionRow(
+            selected = false,
+            title = "Pictures",
+            sub = "One JPG for every page",
+            onClick = { s.chooseScanFormat(false) },
+        ) { FormatBadge(ImageFormat.JPG) }
+    }
+}
+
+/** Put the files in the order the pages should have. */
+@Composable
+fun MergeOrderDialog(s: AppState) {
+    val version = s.incomingVersion
+    val names = remember(version) { s.incomingNames() }
+    Dialog(onDismissRequest = { s.cancelImport() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            Modifier.padding(horizontal = 24.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text("Order of the pages", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Use the arrows. The first file becomes the first page.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                    names.forEachIndexed { i, n ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${i + 1}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(26.dp))
+                            Text(n, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            IconButton(enabled = i > 0, onClick = { s.moveIncoming(i, -1) }) {
+                                Icon(PhosphorIcons.Regular.CaretRight, "Move up", Modifier.size(20.dp).rotate(-90f))
+                            }
+                            IconButton(enabled = i < names.lastIndex, onClick = { s.moveIncoming(i, 1) }) {
+                                Icon(PhosphorIcons.Regular.CaretRight, "Move down", Modifier.size(20.dp).rotate(90f))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { s.cancelImport() }) { Text("Cancel", color = MaterialTheme.colorScheme.onSurface) }
+                    Button(
+                        onClick = { s.mergeOrderDone() },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.onSurface,
+                            contentColor = MaterialTheme.colorScheme.surface,
+                        ),
+                    ) { Text("Next") }
+                }
+            }
+        }
     }
 }

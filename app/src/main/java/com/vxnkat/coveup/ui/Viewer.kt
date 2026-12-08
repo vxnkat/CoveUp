@@ -90,6 +90,7 @@ import com.adamglin.phosphoricons.regular.Trash
 import com.vxnkat.coveup.AppState
 import com.vxnkat.coveup.MenuTarget
 import com.vxnkat.coveup.data.DocxData
+import com.vxnkat.coveup.data.FileInfo
 import com.vxnkat.coveup.data.Kind
 import com.vxnkat.coveup.data.readDocx
 import com.vxnkat.coveup.data.kindOf
@@ -99,8 +100,24 @@ import java.io.File
 import java.util.zip.ZipFile
 
 @Composable
-fun ViewerScreen(s: AppState, folder: String, fileName: String) {
-    val info = s.infoOf(folder, fileName)
+fun ViewerScreen(s: AppState, folder: String, fileName: String, temp: String? = null) {
+    // A locked file is shown from an unlocked temporary copy; it is wiped when you leave.
+    val info = if (temp != null) {
+        val tf = File(temp)
+        if (tf.exists()) FileInfo(folder, tf) else null
+    } else {
+        s.infoOf(folder, fileName)
+    }
+    DisposableEffect(temp) {
+        onDispose {
+            if (temp != null) {
+                try {
+                    File(temp).parentFile?.deleteRecursively()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
     LaunchedEffect(info == null) { if (info == null) s.pop() }
     if (info == null) return
     val file = info.file
@@ -130,7 +147,7 @@ fun ViewerScreen(s: AppState, folder: String, fileName: String) {
             exit = fadeOut() + slideOutVertically { -it },
         ) {
             Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))) {
-                TopBar(fileName, onBack = { s.pop() })
+                TopBar(info.title, onBack = { s.pop() })
             }
         }
 
@@ -177,7 +194,7 @@ fun ViewerScreen(s: AppState, folder: String, fileName: String) {
                     BarItem("Share", onClick = { s.askShareFile(info) }) {
                         Icon(PhosphorIcons.Regular.ShareFat, null, tint = it)
                     }
-                    BarItem("Delete", danger = true, onClick = { s.askDeleteFile(info) }) {
+                    BarItem("Delete", danger = true, onClick = { if (temp != null) s.askDeleteViewedLocked(folder, fileName) else s.askDeleteFile(info) }) {
                         Icon(PhosphorIcons.Regular.Trash, null, tint = it)
                     }
                     BarItem("Options", onClick = { s.menu = MenuTarget.FileMenu(folder, fileName) }) {

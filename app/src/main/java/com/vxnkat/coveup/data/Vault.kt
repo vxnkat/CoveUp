@@ -59,11 +59,15 @@ fun fmtSize(bytes: Long): String = when {
     else -> String.format("%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
 }
 
-class FolderInfo(val name: String, val count: Int, val bytes: Long)
+class FolderInfo(val name: String, val count: Int, val bytes: Long, val modified: Long = 0L)
 
 class FileInfo(val folder: String, val file: File) {
+    /** Name on disk. A locked file ends with ".cvl". */
     val name: String get() = file.name
-    val kind: Kind get() = kindOf(file.name)
+    val locked: Boolean get() = FileLock.isLocked(file.name)
+    /** The name people see (without the ".cvl" of a locked file). */
+    val title: String get() = FileLock.plainName(file.name)
+    val kind: Kind get() = kindOf(title)
     val size: Long get() = file.length()
     val modified: Long get() = file.lastModified()
 }
@@ -86,7 +90,7 @@ class Vault(private val ctx: Context) {
 
     fun folderInfos(): List<FolderInfo> = folderDirs().map { d ->
         val fs = filesIn(d)
-        FolderInfo(d.name, fs.size, fs.sumOf { it.length() })
+        FolderInfo(d.name, fs.size, fs.sumOf { it.length() }, d.lastModified())
     }
 
     fun allFiles(): List<FileInfo> =
@@ -127,11 +131,12 @@ class Vault(private val ctx: Context) {
         return file.renameTo(target)
     }
 
-    fun moveFile(file: File, toFolder: String): Boolean {
+    /** Moves a file to another folder. Returns the new file, or null if it failed. */
+    fun moveFile(file: File, toFolder: String): File? {
         val dir = folder(toFolder)
-        if (dir.absolutePath == file.parentFile?.absolutePath) return true
+        if (dir.absolutePath == file.parentFile?.absolutePath) return file
         val target = unique(dir, file.name)
-        return file.renameTo(target)
+        return if (file.renameTo(target)) target else null
     }
 
     fun unique(dir: File, name: String): File {
@@ -545,6 +550,67 @@ class Vault(private val ctx: Context) {
             f.inputStream().use { it.copyTo(z) }
             z.closeEntry()
         }
+    }
+
+    // ---------- password-protected ZIPs (standard AES-256 zip, opens in 7-Zip too) ----------
+
+    private fun addDirEncrypted(z: net.lingala.zip4j.io.outputstream.ZipOutputStream, dir: File, prefix: String) {
+        val fs = dir.listFiles { f -> f.isFile } ?: return
+        for (f in fs) {
+            val p = net.lingala.zip4j.model.ZipParameters()
+            p.compressionMethod = net.lingala.zip4j.model.enums.CompressionMethod.DEFLATE
+            p.isEncryptFiles = true
+            p.encryptionMethod = net.lingala.zip4j.model.enums.EncryptionMethod.AES
+            p.aesKeyStrength = net.lingala.zip4j.model.enums.AesKeyStrength.KEY_STRENGTH_256
+            p.fileNameInZip = "$prefix/${f.name}"
+            z.putNextEntry(p)
+            f.inputStream().use { it.copyTo(z) }
+            z.closeEntry()
+        }
+    }
+
+    fun zipAllEncrypted(out: OutputStream, password: CharArray) {
+        net.lingala.zip4j.io.outputstream.ZipOutputStream(out, password).use { z ->
+            folderDirs().forEach { addDirEncrypted(z, it, it.name) }
+        }
+    }
+
+    fun zipFolderEncrypted(name: String, out: OutputStream, password: CharArray) {
+        net.lingala.zip4j.io.outputstream.ZipOutputStream(out, password).use { z ->
+            addDirEncrypted(z, File(root, name), name)
+        }
+    }
+
+    fun isEncryptedZip(file: File): Boolean = try {
+        net.lingala.zip4j.ZipFile(file).isEncrypted
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Returns the number of restored files, or -1 when the password is wrong. */
+    fun restoreEncryptedZip(file: File, password: CharArray): Int {
+        var count = 0
+        try {
+            file.inputStream().use { fin ->
+                net.lingala.zip4j.io.inputstream.ZipInputStream(fin, password).use { zin ->
+                    var h = zin.nextEntry
+                    while (h != null) {
+                        val parts = h.fileName.split('/').filter { it.isNotBlank() }
+                        if (!h.isDirectory && parts.isNotEmpty()) {
+                            val folderName = if (parts.size > 1) sanitize(parts.first()).ifEmpty { "Restored" } else "Restored"
+                            val fileName = sanitize(parts.last()).ifEmpty { "file" }
+                            val out = unique(folder(folderName), fileName)
+                            out.outputStream().use { zin.copyTo(it) }
+                            count++
+                        }
+                        h = zin.nextEntry
+                    }
+                }
+            }
+        } catch (e: net.lingala.zip4j.exception.ZipException) {
+            return if (count == 0) -1 else count
+        }
+        return count
     }
 
     /** Restores a Cove Up backup (or any zip of folders). Returns number of files restored. */

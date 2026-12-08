@@ -12,6 +12,13 @@ class BackupInfo(val file: File, val auto: Boolean) {
     val size: Long get() = file.length()
     val modified: Long get() = file.lastModified()
     val fileCount: Int = countFiles(file)
+    val encrypted: Boolean = isEncrypted(file)
+}
+
+private fun isEncrypted(f: File): Boolean = try {
+    net.lingala.zip4j.ZipFile(f).isEncrypted
+} catch (e: Exception) {
+    false
 }
 
 private fun countFiles(f: File): Int = try {
@@ -33,9 +40,9 @@ class BackupStore(ctx: Context, private val vault: Vault) {
         (dir.listFiles { f -> f.isFile && f.name.endsWith(".zip") } ?: emptyArray())
             .sortedByDescending { it.lastModified() }
 
-    fun createManual(rawName: String): File? {
+    fun createManual(rawName: String, password: CharArray? = null): File? {
         val name = vault.sanitize(rawName).ifEmpty { "Backup" }
-        return writeZip(vault.unique(manualDir, "$name.zip"))
+        return writeZip(vault.unique(manualDir, "$name.zip"), password)
     }
 
     /** Keeps at most [MAX_AUTO] automatic backups: the oldest one is replaced by the new one. */
@@ -59,10 +66,12 @@ class BackupStore(ctx: Context, private val vault: Vault) {
         return file.renameTo(target)
     }
 
-    private fun writeZip(target: File): File? {
+    private fun writeZip(target: File, password: CharArray? = null): File? {
         return try {
             val tmp = File(target.parentFile, target.name + ".tmp")
-            tmp.outputStream().use { vault.zipAll(it) }
+            tmp.outputStream().use {
+                if (password != null && password.isNotEmpty()) vault.zipAllEncrypted(it, password) else vault.zipAll(it)
+            }
             if (tmp.renameTo(target)) target else {
                 tmp.delete()
                 null

@@ -142,7 +142,7 @@ fun AboutScreen(s: AppState) {
             Spacer(Modifier.height(18.dp))
             Reveal(15) {
                 Text(
-                    "Licensed under GPL-3.0. Redesigned from the open-source project CoverIt by InlitX.",
+                    "Designed and developed by Venkatraj. Licensed under GPL-3.0.",
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -177,6 +177,7 @@ fun CoffeeScreen(s: AppState) {
         Column(
             Modifier
                 .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .navigationBarsPadding(),
