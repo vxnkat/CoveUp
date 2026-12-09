@@ -112,6 +112,11 @@ class NameRequest(
 /** Single place that holds what the screens show and what the buttons do. */
 class AppState(val activity: Activity) {
 
+    private companion object {
+        /** The build whose "What's new" pop-up people have already seen. A hotfix keeps this number. */
+        const val WHATS_NEW_CODE = 5
+    }
+
     private val ctx: Context = activity
     val vault = Vault(ctx)
     private val prefs = Prefs(ctx)
@@ -223,7 +228,7 @@ class AppState(val activity: Activity) {
             withContext(Dispatchers.IO) { trashStore.purgeOld() }
             refreshTrash()
         }
-        val code = buildNumber().toInt()
+        val code = WHATS_NEW_CODE
         val seen = prefs.lastSeenVersion
         if (seen == 0 && !returningUser) {
             showTour = true          // brand-new install: show the tour
@@ -235,7 +240,7 @@ class AppState(val activity: Activity) {
     fun finishTour() {
         showTour = false
         // after the tour, show what is new in this version (once)
-        showWhatsNew = prefs.lastSeenVersion < buildNumber().toInt()
+        showWhatsNew = prefs.lastSeenVersion < WHATS_NEW_CODE
     }
 
     private fun cleanTemp() {
@@ -248,7 +253,7 @@ class AppState(val activity: Activity) {
 
     fun dismissWhatsNew() {
         showWhatsNew = false
-        prefs.lastSeenVersion = buildNumber().toInt()
+        prefs.lastSeenVersion = WHATS_NEW_CODE
     }
 
     fun refresh() {
@@ -1427,7 +1432,8 @@ class AppState(val activity: Activity) {
         if (old in unlockedFolders) unlockedFolders = unlockedFolders - old + newName
     }
 
-    fun visibleFiles(): List<FileInfo> = allFiles.filter { !folderHidden(it.folder) }
+    /** Files for the Files tab: a locked folder never shows up here (only inside the folder itself). */
+    fun visibleFiles(): List<FileInfo> = allFiles.filter { it.folder !in lockedFolders }
 
     // ---------------- favourites, sorting ----------------
 
@@ -1449,7 +1455,7 @@ class AppState(val activity: Activity) {
     }
 
     fun favouriteFiles(): List<FileInfo> =
-        sortFiles(allFiles.filter { keyOf(it) in favourites && !folderHidden(it.folder) })
+        sortFiles(allFiles.filter { keyOf(it) in favourites && it.folder !in lockedFolders })
 
     fun sortFiles(list: List<FileInfo>): List<FileInfo> {
         val cmp: Comparator<FileInfo> = when (sortKey) {

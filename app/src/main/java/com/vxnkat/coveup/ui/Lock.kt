@@ -269,8 +269,9 @@ private fun AuthScreen(s: AppState, title: String, canCancel: Boolean, onCancel:
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(16.dp))
             IconTile(72.dp)
             Spacer(Modifier.height(16.dp))
             Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
@@ -364,6 +365,7 @@ fun SetupPinScreen(s: AppState) {
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Spacer(Modifier.height(16.dp))
             Text(if (first == null) "Choose a PIN" else "Confirm your PIN", style = MaterialTheme.typography.headlineMedium)
@@ -426,6 +428,7 @@ fun SetupPatternScreen(s: AppState) {
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Spacer(Modifier.height(16.dp))
             Text(if (first == null) "Draw a pattern" else "Draw it again to confirm", style = MaterialTheme.typography.headlineMedium)

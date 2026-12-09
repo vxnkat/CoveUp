@@ -16,6 +16,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -71,28 +78,48 @@ fun IconTile(size: Dp, modifier: Modifier = Modifier) {
 }
 
 /**
- * Start-up animation: a trail of dots runs along the path of the icon, filling it in,
- * then the outlined icon appears, the name fades in and the whole thing fades out into the app.
+ * Start-up: "Cove Up" is written by hand, stroke by stroke, with a little pen dot,
+ * then the screen fades into the app.
  */
 @Composable
 fun Splash(onFinished: () -> Unit) {
-    val run = remember { Animatable(0f) }      // dots running along the path
-    val fill = remember { Animatable(0f) }     // outline appears, dots fade
-    val label = remember { Animatable(0f) }
+    val write = remember { Animatable(0f) }
     val out = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
-        run.animateTo(1f, tween(1500, easing = LinearEasing))
-        fill.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
-        label.animateTo(1f, tween(300))
-        kotlinx.coroutines.delay(350)
-        out.animateTo(0f, tween(300))
+        kotlinx.coroutines.delay(250)
+        write.animateTo(1f, tween(2800, easing = LinearEasing))
+        kotlinx.coroutines.delay(550)
+        out.animateTo(0f, tween(320))
         onFinished()
     }
 
     val ink = MaterialTheme.colorScheme.onBackground
     val bg = MaterialTheme.colorScheme.background
-    val tileColor = MaterialTheme.colorScheme.surface
+
+    // the pen path, measured once
+    val paths = remember {
+        Handwriting.strokes.map { arr ->
+            val path = Path()
+            path.moveTo(arr[0], arr[1])
+            var i = 2
+            while (i + 5 < arr.size) {
+                path.cubicTo(arr[i], arr[i + 1], arr[i + 2], arr[i + 3], arr[i + 4], arr[i + 5])
+                i += 6
+            }
+            path
+        }
+    }
+    val measures = remember(paths) {
+        paths.map { p ->
+            val m = PathMeasure()
+            m.setPath(p, false)
+            m
+        }
+    }
+    val lengths = remember(measures) { measures.map { it.length } }
+    val total = remember(lengths) { lengths.sum() }
+    val piece = remember { Path() }
 
     Box(
         Modifier
@@ -101,54 +128,37 @@ fun Splash(onFinished: () -> Unit) {
             .background(bg),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier
-                    .scale(0.92f + 0.08f * fill.value)
-                    .size(176.dp)
-                    .shadow(10.dp, RoundedCornerShape(44.dp))
-                    .clip(RoundedCornerShape(44.dp))
-                    .background(tileColor),
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(Modifier.size(176.dp)) {
-                    val box = size.minDimension
-                    val u = box / 108f
-                    fun p(o: Offset) = Offset(o.x * u, o.y * u)
-                    // outlined icon fades in at the end
-                    if (fill.value > 0f) drawMark(ink, tileColor, box, fill.value)
-                    // running dots along L0 -> B0 -> R0
-                    val d1 = hypot(B0.x - L0.x, B0.y - L0.y)
-                    val d2 = hypot(R0.x - B0.x, R0.y - B0.y)
-                    val total = d1 + d2
-                    val head = run.value * total
-                    val gap = 5.5f
-                    val n = (total / gap).toInt()
-                    val dotAlpha = 1f - fill.value
-                    for (i in 0..n) {
-                        val d = i * gap
-                        if (d > head) break
-                        val pos = if (d <= d1) {
-                            val t = d / d1
-                            Offset(L0.x + (B0.x - L0.x) * t, L0.y + (B0.y - L0.y) * t)
-                        } else {
-                            val t = (d - d1) / d2
-                            Offset(B0.x + (R0.x - B0.x) * t, B0.y + (R0.y - B0.y) * t)
+        Canvas(
+            Modifier
+                .fillMaxWidth(0.84f)
+                .aspectRatio(Handwriting.WIDTH / Handwriting.HEIGHT),
+        ) {
+            val sc = this.size.width / Handwriting.WIDTH
+            val reach = write.value * total
+            withTransform({ scale(sc, sc, Offset.Zero) }) {
+                var start = 0f
+                var penX = -1f
+                var penY = -1f
+                for (i in paths.indices) {
+                    val len = lengths[i]
+                    val used = (reach - start).coerceIn(0f, len)
+                    if (used > 0f) {
+                        piece.rewind()
+                        measures[i].getSegment(0f, used, piece, true)
+                        drawPath(piece, ink, style = Stroke(width = 8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        if (used < len) {
+                            val pos = measures[i].getPosition(used)
+                            penX = pos.x
+                            penY = pos.y
                         }
-                        val nearHead = (head - d) < 14f
-                        val r = if (nearHead) 3.6f else 2.7f
-                        drawCircle(ink, radius = r * u, center = p(pos), alpha = dotAlpha)
                     }
+                    start += len
+                }
+                if (penX >= 0f && write.value < 1f) {
+                    drawCircle(ink.copy(alpha = 0.35f), radius = 13f, center = Offset(penX, penY))
+                    drawCircle(ink, radius = 6f, center = Offset(penX, penY))
                 }
             }
-            Spacer(Modifier.height(28.dp))
-            Text(
-                "Cove Up",
-                color = ink,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.alpha(label.value),
-            )
         }
     }
 }

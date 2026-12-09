@@ -20,8 +20,8 @@ android {
         applicationId = "com.vxnkat.coveup"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.4-hotfix.1"
     }
 
     if (keystorePropertiesFile.exists()) {
