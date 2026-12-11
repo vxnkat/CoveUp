@@ -125,21 +125,23 @@ fun Overlays(s: AppState) {
         is MenuTarget.FolderMenu -> {
             val name = m.name
             val isLocked = name in s.lockedFolders
+            val actions = buildList {
+                add(SheetAction(PhosphorIcons.Regular.FolderSimple, "Open") { s.openFolder(name) })
+                add(SheetAction(PhosphorIcons.Regular.PencilSimple, "Rename") { s.askRenameFolder(name) })
+                if (isLocked) {
+                    add(SheetAction(null, "Change lock", "A new PIN, pattern or password for this folder", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.askChangeFolderLock(name) })
+                    add(SheetAction(null, "Remove lock", "Asks for this folder's lock first", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.askRemoveFolderLock(name) })
+                } else {
+                    add(SheetAction(null, "Lock folder", "Its own PIN, pattern or password", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.lockFolder(name) })
+                }
+                add(SheetAction(PhosphorIcons.Regular.ShareFat, "Share", "Send the folder as a ZIP") { s.askShareFolder(name) })
+                add(SheetAction(PhosphorIcons.Regular.Archive, "Backup as ZIP", "Choose where to save it") { s.backupFolder(name) })
+                add(SheetAction(PhosphorIcons.Regular.Trash, "Delete", "Goes to the trash for 30 days", danger = true) { s.askDeleteFolder(name) })
+            }
             ActionSheet(
                 title = name,
                 subtitle = if (isLocked) "Folder · locked" else "Folder",
-                actions = listOf(
-                    SheetAction(PhosphorIcons.Regular.FolderSimple, "Open") { s.openFolder(name) },
-                    SheetAction(PhosphorIcons.Regular.PencilSimple, "Rename") { s.askRenameFolder(name) },
-                    if (isLocked) {
-                        SheetAction(null, "Remove lock", "Asks for your PIN, pattern or fingerprint", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.askRemoveFolderLock(name) }
-                    } else {
-                        SheetAction(null, "Lock folder", "Needs your PIN, pattern or fingerprint to open", custom = { LockIcon(Modifier.size(24.dp), it) }) { s.lockFolder(name) }
-                    },
-                    SheetAction(PhosphorIcons.Regular.ShareFat, "Share", "Send the folder as a ZIP") { s.askShareFolder(name) },
-                    SheetAction(PhosphorIcons.Regular.Archive, "Backup as ZIP", "Choose where to save it") { s.backupFolder(name) },
-                    SheetAction(PhosphorIcons.Regular.Trash, "Delete", "Goes to the trash for 30 days", danger = true) { s.askDeleteFolder(name) },
-                ),
+                actions = actions,
                 onDismiss = { s.menu = null },
             )
         }
@@ -186,7 +188,7 @@ fun Overlays(s: AppState) {
     if (s.addSheetOpen) {
         val folder = s.addSheetFolder
         val actions = buildList {
-            add(SheetAction(PhosphorIcons.Regular.Files, "Import files", "Images, PDF, Word and more") { s.pickFiles(folder) })
+            add(SheetAction(PhosphorIcons.Regular.Files, "Import files", "Images, GIFs, videos, PDF, Word and more") { s.pickFiles(folder) })
             add(SheetAction(PhosphorIcons.Regular.Camera, "Take a photo", "Save straight into Cove Up") { s.takePhoto(folder) })
             add(
                 SheetAction(null, "Scan a document", "Crop, brighten, save as PDF", custom = { ScanIcon(Modifier.size(24.dp), it) }) {
@@ -301,6 +303,9 @@ fun Overlays(s: AppState) {
 
     // ---- sorting ----
     if (s.sortDialog) SortDialog(s)
+
+    // ---- lock a folder: choose the type ----
+    s.folderLockChoice?.let { f -> FolderLockTypeDialog(s, f) }
 
     // ---- password questions ----
     PasswordDialog(s)

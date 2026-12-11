@@ -76,6 +76,14 @@ fun CoveUpApp(s: AppState) {
                     Route.Backups -> BackupScreen(s)
                     Route.SetupPin -> SetupPinScreen(s)
                     Route.SetupPattern -> SetupPatternScreen(s)
+                    is Route.SetupFolderPin -> SetupPinScreen(
+                        s, "Folder PIN", "Folder locked",
+                        onSave = { pin -> s.saveFolderLock(r.folder, "pin", pin) },
+                    )
+                    is Route.SetupFolderPattern -> SetupPatternScreen(
+                        s, "Folder pattern", "Folder locked",
+                        onSave = { dots -> s.saveFolderLock(r.folder, "pattern", dots.joinToString("-")) },
+                    )
                     Route.Trash -> TrashScreen(s)
                     Route.Storage -> StorageScreen(s)
                     Route.Scan -> ScanScreen(s)

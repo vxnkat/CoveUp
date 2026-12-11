@@ -62,6 +62,16 @@ fun BackupScreen(s: AppState) {
                     )
                 }
             }
+            if (s.autoBackupOn && s.autoBackupPaused) {
+                item {
+                    Text(
+                        "Automatic backup is paused because your files are over 1 GB. Make a manual backup instead.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+                    )
+                }
+            }
             item {
                 Spacer(Modifier.height(14.dp))
                 Button(

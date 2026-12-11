@@ -51,6 +51,44 @@ class Security(ctx: Context) {
         sp.edit().remove("pat_salt").remove("pat_hash").apply()
     }
 
+    // ---- every locked folder has its own PIN, pattern or password (not the app lock) ----
+
+    private fun flp(folder: String) = "fl:$folder"
+
+    /** "pin", "pattern" or "password". Null = no own lock (a folder locked in v1.0.4 uses the app lock). */
+    fun folderLockType(folder: String): String? = sp.getString("${flp(folder)}_type", null)
+
+    fun folderPinLength(folder: String): Int = sp.getInt("${flp(folder)}_len", 4)
+
+    fun setFolderLock(folder: String, type: String, secret: String) {
+        store(flp(folder), secret)
+        sp.edit()
+            .putString("${flp(folder)}_type", type)
+            .putInt("${flp(folder)}_len", if (type == "pin") secret.length else 0)
+            .apply()
+    }
+
+    fun checkFolderLock(folder: String, secret: String): Boolean = check(flp(folder), secret)
+
+    fun clearFolderLock(folder: String) {
+        val p = flp(folder)
+        sp.edit().remove("${p}_salt").remove("${p}_hash").remove("${p}_type").remove("${p}_len").apply()
+    }
+
+    fun renameFolderLock(old: String, newName: String) {
+        val type = folderLockType(old) ?: return
+        val salt = sp.getString("${flp(old)}_salt", null) ?: return
+        val hash = sp.getString("${flp(old)}_hash", null) ?: return
+        val len = sp.getInt("${flp(old)}_len", 4)
+        sp.edit()
+            .putString("${flp(newName)}_salt", salt)
+            .putString("${flp(newName)}_hash", hash)
+            .putString("${flp(newName)}_type", type)
+            .putInt("${flp(newName)}_len", len)
+            .apply()
+        clearFolderLock(old)
+    }
+
     private fun store(prefix: String, secret: String) {
         val salt = ByteArray(16)
         random.nextBytes(salt)

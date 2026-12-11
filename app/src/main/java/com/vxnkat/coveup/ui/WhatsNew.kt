@@ -35,25 +35,21 @@ import com.vxnkat.coveup.AppState
 private class NewItem(val title: String, val body: String, val fresh: Boolean)
 
 private val newItems = listOf(
-    NewItem("Lock single files", "Give any file its own password. It is really encrypted, and it stays protected inside backups too.", true),
-    NewItem("Lock folders", "Keep a folder behind your app PIN, pattern or fingerprint.", true),
-    NewItem("Trash bin", "Deleted files wait 30 days and can be restored. Locked files ask for their password again.", true),
-    NewItem("Select many files", "Long-press a file, then move, share or delete a whole batch.", true),
-    NewItem("Sort and grid view", "Sort by name, date or size, and switch between a list and a grid.", true),
-    NewItem("Favourites", "Star a file to pin it to the top of Home.", true),
-    NewItem("Storage", "See how much space each folder, your backups and the trash use.", true),
-    NewItem("Password-protected backups", "Protect a backup with a password. It is a standard AES-256 ZIP.", true),
-    NewItem("Scan documents", "Crop a photo of a page flat, brighten it, and save one or many pages as a PDF.", true),
-    NewItem("Choose the page order", "When you make several files into one, pick their order first.", true),
+    NewItem("Folder locks with their own PIN, pattern or password", "Every locked folder now has its own lock, separate from your app lock. Choose a PIN, a pattern or a password for each one.", true),
+    NewItem("GIFs and videos", "Add GIFs and MP4 videos exactly as they are. They play right inside the app, and can be locked, shared, favourited and backed up like any file.", true),
+    NewItem("Hand-written start-up", "\"Cove Up\" is now written by hand when the app opens.", true),
+    NewItem("Centred lock screens", "The PIN and pattern screens sit in the middle of the screen.", true),
+    NewItem("Locked folders stay hidden", "Files of a locked folder no longer show in the Files tab, search or favourites.", true),
 )
 
 private val olderItems = listOf(
-    NewItem("Make several files one file", "Combine pictures, PDFs, Word and text files into a single PDF.", false),
-    NewItem("App lock", "PIN, pattern, fingerprint or face, separate from your phone's lock screen.", false),
-    NewItem("Backup Options", "A daily automatic backup (latest 5) and unlimited manual backups.", false),
-    NewItem("Zoom with your fingers", "Pinch a PDF or a picture to zoom exactly where you touch.", false),
-    NewItem("Print and share", "Print images, PDFs, Word and text files from the viewer.", false),
-    NewItem("Themes", "System, Light, Dark, Crimson, Nebula, Gradient and a slowly changing RGB theme.", false),
+    NewItem("Lock single files", "Give a file its own password. It is really encrypted, also inside backups.", false),
+    NewItem("Trash bin", "Deleted files wait 30 days and can be restored.", false),
+    NewItem("Select many, sort and grid", "Move, share or delete a batch, sort by name, date or size, and switch to a grid.", false),
+    NewItem("Favourites and Storage", "Pin files to the top of Home, and see how much space everything uses.", false),
+    NewItem("Password-protected backups", "Protect a backup with a password (standard AES-256 ZIP).", false),
+    NewItem("Scan documents", "Straighten, brighten and save pages as a PDF.", false),
+    NewItem("App lock, backups and themes", "PIN, pattern or fingerprint, daily automatic backups, and six themes.", false),
 )
 
 /** Pop-up with an X at the top right, a "What's new" banner, a scrollable list and a "Got it" button. */

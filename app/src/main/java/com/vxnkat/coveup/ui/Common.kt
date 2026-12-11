@@ -85,7 +85,8 @@ fun fmtTime(ms: Long): String = java.text.DateFormat.getTimeInstance(java.text.D
 fun isDarkBg(): Boolean = MaterialTheme.colorScheme.background.red < 0.5f
 
 fun kindIcon(k: Kind): ImageVector = when (k) {
-    Kind.IMAGE -> PhosphorIcons.Regular.FileImage
+    Kind.IMAGE, Kind.GIF -> PhosphorIcons.Regular.FileImage
+    Kind.VIDEO -> PhosphorIcons.Regular.Files
     Kind.PDF -> PhosphorIcons.Regular.FilePdf
     Kind.DOC -> PhosphorIcons.Regular.FileDoc
     Kind.TEXT -> PhosphorIcons.Regular.FileText
@@ -298,11 +299,13 @@ private fun Thumb(s: AppState, f: FileInfo, dark: Boolean, modifier: Modifier, i
         Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             LockIcon(Modifier.size(iconSize), ink)
         }
-    } else if (f.kind == Kind.IMAGE) {
+    } else if (f.kind == Kind.IMAGE || f.kind == Kind.GIF || f.kind == Kind.VIDEO) {
         val key = f.file.absolutePath + f.modified + px
         val bmp by produceState<android.graphics.Bitmap?>(s.thumbs.get(key), key) {
             if (value == null) {
-                val b = withContext(Dispatchers.IO) { s.vault.decode(android.net.Uri.fromFile(f.file), px) }
+                val b = withContext(Dispatchers.IO) {
+                    if (f.kind == Kind.VIDEO) s.vault.videoFrame(f.file, px) else s.vault.decode(android.net.Uri.fromFile(f.file), px)
+                }
                 if (b != null) s.thumbs.put(key, b)
                 value = b
             }
@@ -313,6 +316,12 @@ private fun Thumb(s: AppState, f: FileInfo, dark: Boolean, modifier: Modifier, i
                 Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
                 Icon(kindIcon(f.kind), null, Modifier.size(iconSize))
+            }
+            if (f.kind == Kind.VIDEO) {
+                Box(
+                    Modifier.size(iconSize).clip(CircleShape).background(Color(0x88000000)),
+                    contentAlignment = Alignment.Center,
+                ) { PlayIcon(Modifier.size(iconSize * 0.6f), Color.White) }
             }
         }
     } else {

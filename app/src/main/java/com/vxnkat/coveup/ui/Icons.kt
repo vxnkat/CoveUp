@@ -372,3 +372,27 @@ fun CheckCircleIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = Loc
         drawLine(tint, Offset(11f * u, 15.5f * u), Offset(16.5f * u, 9f * u), strokeWidth = w, cap = StrokeCap.Round)
     }
 }
+
+/** Filled triangle: play. */
+@Composable
+fun PlayIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        val path = Path()
+        path.moveTo(8f * u, 5f * u)
+        path.lineTo(19f * u, 12f * u)
+        path.lineTo(8f * u, 19f * u)
+        path.close()
+        drawPath(path, tint, style = Fill)
+    }
+}
+
+/** Two bars: pause. */
+@Composable
+fun PauseIcon(modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) {
+    Canvas(modifier) {
+        val u = this.size.minDimension / 24f
+        drawRoundRect(color = tint, topLeft = Offset(6f * u, 5f * u), size = Size(4.2f * u, 14f * u), cornerRadius = CornerRadius(1.2f * u))
+        drawRoundRect(color = tint, topLeft = Offset(13.8f * u, 5f * u), size = Size(4.2f * u, 14f * u), cornerRadius = CornerRadius(1.2f * u))
+    }
+}

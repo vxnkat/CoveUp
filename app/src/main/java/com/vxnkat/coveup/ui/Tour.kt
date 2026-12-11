@@ -65,8 +65,8 @@ fun TourScreen(s: AppState) {
         listOf(
             TourPage({ IconTile(96.dp) }, "Welcome to Cove Up", "A private place on your phone for your important images, PDFs and documents. It works fully offline: nothing is ever uploaded."),
             TourPage({ Icon(PhosphorIcons.Regular.FolderSimple, null, Modifier.size(56.dp), tint = ink) }, "Folders, like albums", "Tap + to create folders and keep every file in order. Long-press a file to select many at once. Sort, star favourites, or lock a folder or a single file with a password."),
-            TourPage({ Icon(PhosphorIcons.Regular.Camera, null, Modifier.size(56.dp), tint = ink) }, "Add anything", "Import files or take a photo. Save images as PDF, JPG, PNG or DOCX. Scan paper documents with the camera, or pick several files and make them one single file."),
-            TourPage({ Icon(PhosphorIcons.Regular.FilePdf, null, Modifier.size(56.dp), tint = ink) }, "Open it right here", "Images, PDFs, Word and text files open inside the app. Pinch to zoom, then print, save, share or delete from the bar at the bottom."),
+            TourPage({ Icon(PhosphorIcons.Regular.Camera, null, Modifier.size(56.dp), tint = ink) }, "Add anything", "Import files or take a photo. Save images as PDF, JPG, PNG or DOCX. GIFs and MP4 videos are kept exactly as they are. Scan paper documents with the camera, or pick several files and make them one single file."),
+            TourPage({ Icon(PhosphorIcons.Regular.FilePdf, null, Modifier.size(56.dp), tint = ink) }, "Open it right here", "Images, GIFs, videos, PDFs, Word and text files open inside the app. Pinch to zoom, then print, save, share or delete from the bar at the bottom."),
             TourPage({ Icon(PhosphorIcons.Regular.ShieldCheck, null, Modifier.size(56.dp), tint = ink) }, "Keep it safe", "Lock the app with a PIN, pattern, fingerprint or face in Settings > Security. Backups run daily (you can add a password), and deleted files wait 30 days in the trash."),
         )
     }

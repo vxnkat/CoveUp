@@ -196,10 +196,45 @@ fun PatternPad(resetKey: Int, error: Boolean, onComplete: (List<Int>) -> Unit, m
 
 // ------------------------------------------------------------------ lock screen
 
+/** What an unlock screen checks against: the app lock, or the own lock of one folder. */
+private class AuthSpec(
+    val pin: Boolean,
+    val pattern: Boolean,
+    val pinLength: Int,
+    val biometric: Boolean,
+    val checkPin: (String) -> Boolean,
+    val checkPattern: (List<Int>) -> Boolean,
+)
+
+private fun appSpec(s: AppState) = AuthSpec(
+    pin = s.pinOn,
+    pattern = s.patternOn,
+    pinLength = s.security.pinLength,
+    biometric = true,
+    checkPin = { s.tryPin(it) },
+    checkPattern = { s.tryPattern(it) },
+)
+
+private fun folderSpec(s: AppState, folder: String): AuthSpec {
+    return if (s.security.folderLockType(folder) == "pattern") {
+        AuthSpec(
+            pin = false, pattern = true, pinLength = 4, biometric = false,
+            checkPin = { false },
+            checkPattern = { dots -> s.tryFolderLock(folder, dots.joinToString("-")) },
+        )
+    } else {
+        AuthSpec(
+            pin = true, pattern = false, pinLength = s.security.folderPinLength(folder), biometric = false,
+            checkPin = { pin -> s.tryFolderLock(folder, pin) },
+            checkPattern = { false },
+        )
+    }
+}
+
 @Composable
 fun LockScreen(s: AppState) {
     BackHandler(enabled = true) { s.activity.moveTaskToBack(true) }
-    AuthScreen(s, "Cove Up is locked", canCancel = false, onCancel = {}, onSuccess = { s.unlock() })
+    AuthScreen(s, "Cove Up is locked", appSpec(s), canCancel = false, onCancel = {}, onSuccess = { s.unlock() })
 }
 
 /** Asks for the app PIN / pattern / fingerprint before a locked folder opens. */
@@ -207,8 +242,9 @@ fun LockScreen(s: AppState) {
 fun GateScreen(s: AppState) {
     val g = s.gate ?: return
     BackHandler(enabled = true) { s.gate = null }
+    val folder = g.folder
     AuthScreen(
-        s, g.title, canCancel = true,
+        s, g.title, if (folder == null) appSpec(s) else folderSpec(s, folder), canCancel = true,
         onCancel = { s.gate = null },
         onSuccess = {
             s.gate = null
@@ -218,14 +254,14 @@ fun GateScreen(s: AppState) {
 }
 
 @Composable
-private fun AuthScreen(s: AppState, title: String, canCancel: Boolean, onCancel: () -> Unit, onSuccess: () -> Unit) {
+private fun AuthScreen(s: AppState, title: String, spec: AuthSpec, canCancel: Boolean, onCancel: () -> Unit, onSuccess: () -> Unit) {
     val brush = LocalBackdrop.current
-    var method by remember { mutableIntStateOf(if (s.pinOn) 0 else 1) } // 0 = PIN, 1 = pattern
+    var method by remember { mutableIntStateOf(if (spec.pin) 0 else 1) } // 0 = PIN, 1 = pattern
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     var reset by remember { mutableIntStateOf(0) }
     var now by remember { mutableLongStateOf(0L) }
-    val bioReady = s.bioOn && s.biometricAvailable()
+    val bioReady = spec.biometric && s.bioOn && s.biometricAvailable()
 
     // ticks once a second so the "try again in N s" message counts down
     LaunchedEffect(Unit) {
@@ -245,7 +281,7 @@ private fun AuthScreen(s: AppState, title: String, canCancel: Boolean, onCancel:
     val wait = if (now >= 0L) s.lockoutSeconds() else 0
 
     fun submitPin(value: String) {
-        if (s.tryPin(value)) {
+        if (spec.checkPin(value)) {
             onSuccess()
         } else {
             wrong = true
@@ -298,7 +334,7 @@ private fun AuthScreen(s: AppState, title: String, canCancel: Boolean, onCancel:
                         if (wait == 0 && pin.length < 10) {
                             wrong = false
                             pin += d
-                            if (pin.length == s.security.pinLength) submitPin(pin)
+                            if (pin.length == spec.pinLength) submitPin(pin)
                         }
                     },
                     onBackspace = { pin = pin.dropLast(1) },
@@ -313,7 +349,7 @@ private fun AuthScreen(s: AppState, title: String, canCancel: Boolean, onCancel:
                         if (wait == 0) {
                             if (dots.size < 4) {
                                 wrong = true
-                            } else if (s.tryPattern(dots)) {
+                            } else if (spec.checkPattern(dots)) {
                                 wrong = false
                                 onSuccess()
                             } else {
@@ -331,7 +367,7 @@ private fun AuthScreen(s: AppState, title: String, canCancel: Boolean, onCancel:
                     s.promptBiometric("Unlock Cove Up") { ok -> if (ok) onSuccess() }
                 }) { Text("Use fingerprint / face", color = MaterialTheme.colorScheme.onBackground) }
             }
-            if (s.pinOn && s.patternOn) {
+            if (spec.pin && spec.pattern) {
                 TextButton(onClick = {
                     method = if (method == 0) 1 else 0
                     wrong = false
@@ -350,13 +386,18 @@ private fun AuthScreen(s: AppState, title: String, canCancel: Boolean, onCancel:
 // ------------------------------------------------------------------ set up screens
 
 @Composable
-fun SetupPinScreen(s: AppState) {
+fun SetupPinScreen(
+    s: AppState,
+    title: String = "PIN lock",
+    doneText: String = "PIN lock is on",
+    onSave: (String) -> Unit = { s.savePin(it) },
+) {
     var first by remember { mutableStateOf<String?>(null) }
     var pin by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar("PIN lock", onBack = { s.pop() })
+        TopBar(title, onBack = { s.pop() })
         Column(
             Modifier
                 .weight(1f)
@@ -396,9 +437,9 @@ fun SetupPinScreen(s: AppState) {
                         pin = ""
                         msg = null
                     } else if (pin == f) {
-                        s.savePin(pin)
+                        onSave(pin)
                         s.pop()
-                        s.toast("PIN lock is on")
+                        s.toast(doneText)
                     } else {
                         msg = "PINs didn't match. Start again."
                         first = null
@@ -413,13 +454,18 @@ fun SetupPinScreen(s: AppState) {
 }
 
 @Composable
-fun SetupPatternScreen(s: AppState) {
+fun SetupPatternScreen(
+    s: AppState,
+    title: String = "Pattern lock",
+    doneText: String = "Pattern lock is on",
+    onSave: (List<Int>) -> Unit = { s.savePattern(it) },
+) {
     var first by remember { mutableStateOf<List<Int>?>(null) }
     var reset by remember { mutableIntStateOf(0) }
     var msg by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar("Pattern lock", onBack = { s.pop() })
+        TopBar(title, onBack = { s.pop() })
         Column(
             Modifier
                 .weight(1f)
@@ -451,9 +497,9 @@ fun SetupPatternScreen(s: AppState) {
                         first = dots
                         msg = null
                     } else if (dots == f) {
-                        s.savePattern(dots)
+                        onSave(dots)
                         s.pop()
-                        s.toast("Pattern lock is on")
+                        s.toast(doneText)
                     } else {
                         msg = "Patterns didn't match. Start again."
                         first = null

@@ -434,3 +434,28 @@ fun MergeOrderDialog(s: AppState) {
         }
     }
 }
+
+/** "Lock folder": every folder gets its own PIN, pattern or password. */
+@Composable
+fun FolderLockTypeDialog(s: AppState, folder: String) {
+    PickerShell("Lock \"$folder\" with", "This lock belongs to this folder only. It is not your app lock.", "Cancel", { s.folderLockChoice = null }) {
+        OptionRow(selected = false, title = "PIN", sub = "4 to 10 digits", onClick = { s.startFolderLock(folder, "pin") }) {
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.Center,
+            ) { PinIcon(Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface) }
+        }
+        OptionRow(selected = false, title = "Pattern", sub = "Connect at least 4 dots", onClick = { s.startFolderLock(folder, "pattern") }) {
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.Center,
+            ) { PatternIcon(Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface) }
+        }
+        OptionRow(selected = false, title = "Password", sub = "Letters and numbers, at least 4", onClick = { s.startFolderLock(folder, "password") }) {
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.Center,
+            ) { Text("Aa", style = MaterialTheme.typography.titleMedium) }
+        }
+    }
+}

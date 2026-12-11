@@ -22,7 +22,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.math.max
 
-enum class Kind { IMAGE, PDF, DOC, TEXT, OTHER }
+enum class Kind { IMAGE, GIF, VIDEO, PDF, DOC, TEXT, OTHER }
 
 /** How an imported image is stored. ASK = show the "Save image as" box every time. */
 enum class ImageFormat(val key: String, val label: String, val ext: String?) {
@@ -40,7 +40,9 @@ enum class ImageFormat(val key: String, val label: String, val ext: String?) {
 }
 
 fun kindOf(name: String): Kind = when (name.substringAfterLast('.', "").lowercase()) {
-    "png", "jpg", "jpeg", "webp", "bmp", "gif", "heic", "heif" -> Kind.IMAGE
+    "png", "jpg", "jpeg", "webp", "bmp", "heic", "heif" -> Kind.IMAGE
+    "gif" -> Kind.GIF
+    "mp4", "m4v", "mov", "3gp", "webm", "mkv" -> Kind.VIDEO
     "pdf" -> Kind.PDF
     "docx", "doc", "odt" -> Kind.DOC
     "txt", "md", "csv", "json", "xml", "log" -> Kind.TEXT
@@ -278,7 +280,7 @@ class Vault(private val ctx: Context) {
             var ok = false
             try {
                 when (kindOf(name)) {
-                    Kind.IMAGE -> {
+                    Kind.IMAGE, Kind.GIF -> {
                         val bmp = decode(uri, 2000)
                         if (bmp != null) {
                             b.addBitmap(bmp)
@@ -315,7 +317,7 @@ class Vault(private val ctx: Context) {
                             ok = true
                         }
                     }
-                    Kind.OTHER -> {}
+                    Kind.VIDEO, Kind.OTHER -> {}
                 }
             } catch (_: Exception) {
                 ok = false
@@ -476,6 +478,28 @@ class Vault(private val ctx: Context) {
             put("word/document.xml", doc.toByteArray())
             put("word/_rels/document.xml.rels", docRels.toString().toByteArray())
             for ((i, img) in images.withIndex()) put("word/media/image${i + 1}.jpg", img.jpeg)
+        }
+    }
+
+    /** A picture from the start of a video (for thumbnails). */
+    fun videoFrame(file: File, maxDim: Int): Bitmap? {
+        return try {
+            val r = android.media.MediaMetadataRetriever()
+            try {
+                r.setDataSource(file.absolutePath)
+                val frame = r.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return null
+                val big = max(frame.width, frame.height)
+                if (big <= maxDim) {
+                    frame
+                } else {
+                    val k = maxDim.toFloat() / big
+                    Bitmap.createScaledBitmap(frame, (frame.width * k).toInt().coerceAtLeast(1), (frame.height * k).toInt().coerceAtLeast(1), true)
+                }
+            } finally {
+                r.release()
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

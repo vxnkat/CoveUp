@@ -1,6 +1,11 @@
 package com.vxnkat.coveup.ui
 
 import android.graphics.Bitmap
+import android.widget.VideoView
+import android.widget.FrameLayout
+import android.view.ViewGroup
+import android.view.Gravity
+import android.graphics.Movie
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -49,9 +54,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
@@ -124,7 +135,7 @@ fun ViewerScreen(s: AppState, folder: String, fileName: String, temp: String? = 
 
     val zoom = remember(file.absolutePath) { mutableFloatStateOf(1f) }
     val chrome = remember { mutableStateOf(true) }
-    val zoomable = info.kind == Kind.IMAGE || info.kind == Kind.PDF
+    val zoomable = info.kind == Kind.IMAGE || info.kind == Kind.GIF || info.kind == Kind.PDF
     val ext = file.extension.lowercase()
     val topPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
     val bottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 100.dp
@@ -133,6 +144,8 @@ fun ViewerScreen(s: AppState, folder: String, fileName: String, temp: String? = 
         // the file itself fills the whole screen
         when {
             info.kind == Kind.IMAGE -> ImageViewer(s, file, zoom, chrome)
+            info.kind == Kind.GIF -> GifViewer(file, zoom, chrome)
+            info.kind == Kind.VIDEO -> VideoViewer(s, file, chrome, bottomPad)
             info.kind == Kind.PDF -> PdfViewer(file, zoom, chrome, topPad, bottomPad)
             info.kind == Kind.DOC && ext == "docx" -> DocxViewer(file, chrome, topPad, bottomPad)
             info.kind == Kind.TEXT -> TextViewer(file, chrome, topPad, bottomPad)
@@ -226,10 +239,7 @@ private fun RowScope.BarItem(label: String, danger: Boolean = false, onClick: ()
 // ------------------------------------------------------------------ images
 
 @Composable
-private fun ImageViewer(s: AppState, file: File, zoom: MutableFloatState, chrome: MutableState<Boolean>) {
-    val bmp by produceState<Bitmap?>(null, file) {
-        value = withContext(Dispatchers.IO) { s.vault.decode(Uri.fromFile(file), 2600) }
-    }
+private fun ZoomableImage(image: ImageBitmap?, zoom: MutableFloatState, chrome: MutableState<Boolean>) {
     var offset by remember { mutableStateOf(Offset.Zero) }
     var box by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(zoom.floatValue) { if (zoom.floatValue <= 1f) offset = Offset.Zero }
@@ -271,10 +281,9 @@ private fun ImageViewer(s: AppState, file: File, zoom: MutableFloatState, chrome
             },
         contentAlignment = Alignment.Center,
     ) {
-        val b = bmp
-        if (b != null) {
+        if (image != null) {
             Image(
-                b.asImageBitmap(), null,
+                image, null,
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer(
@@ -285,6 +294,198 @@ private fun ImageViewer(s: AppState, file: File, zoom: MutableFloatState, chrome
                     ),
                 contentScale = ContentScale.Fit,
             )
+        }
+    }
+}
+
+
+@Composable
+private fun ImageViewer(s: AppState, file: File, zoom: MutableFloatState, chrome: MutableState<Boolean>) {
+    val bmp by produceState<Bitmap?>(null, file) {
+        value = withContext(Dispatchers.IO) { s.vault.decode(Uri.fromFile(file), 2600) }
+    }
+    ZoomableImage(bmp?.asImageBitmap(), zoom, chrome)
+}
+
+/** An animated GIF that plays inside the app, with the same pinch-zoom as a picture. */
+@Composable
+private fun GifViewer(file: File, zoom: MutableFloatState, chrome: MutableState<Boolean>) {
+    val movie = remember(file) {
+        try {
+            Movie.decodeFile(file.absolutePath)
+        } catch (e: Exception) {
+            null
+        }
+    }
+    if (movie == null || movie.width() <= 0 || movie.height() <= 0) {
+        Message("Couldn't play this GIF")
+        return
+    }
+    val w = movie.width()
+    val h = movie.height()
+    val k = minOf(1f, 900f / maxOf(w, h))
+    val frame = remember(movie) {
+        Bitmap.createBitmap((w * k).toInt().coerceAtLeast(1), (h * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+    }
+    var tick by remember(movie) { mutableIntStateOf(0) }
+    LaunchedEffect(movie) {
+        val canvas = android.graphics.Canvas(frame)
+        val duration = movie.duration()
+        fun paint(time: Int) {
+            frame.eraseColor(android.graphics.Color.TRANSPARENT)
+            movie.setTime(time)
+            canvas.save()
+            canvas.scale(k, k)
+            movie.draw(canvas, 0f, 0f)
+            canvas.restore()
+        }
+        paint(0)
+        tick++
+        if (duration > 0) {
+            var startMs = -1L
+            var lastDraw = 0L
+            while (true) {
+                val now = androidx.compose.runtime.withFrameNanos { it / 1_000_000L }
+                if (startMs < 0L) startMs = now
+                if (now - lastDraw >= 30L) {
+                    lastDraw = now
+                    paint(((now - startMs) % duration).toInt())
+                    tick++
+                }
+            }
+        }
+    }
+    val refresh = tick // reading it makes the picture redraw for every new frame
+    ZoomableImage(if (refresh >= 0) frame.asImageBitmap() else null, zoom, chrome)
+}
+
+private fun clock(ms: Int): String {
+    val total = (ms.coerceAtLeast(0)) / 1000
+    return String.format("%d:%02d", total / 60, total % 60)
+}
+
+/** An MP4 (or other video the phone can play) that plays inside the app. */
+@Composable
+private fun VideoViewer(s: AppState, file: File, chrome: MutableState<Boolean>, bottomPad: Dp) {
+    val context = LocalContext.current
+    var playing by remember { mutableStateOf(false) }
+    var duration by remember { mutableIntStateOf(0) }
+    var position by remember { mutableIntStateOf(0) }
+    var dragging by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+
+    val holder = remember(file) {
+        val frame = FrameLayout(context)
+        val vv = VideoView(context)
+        frame.addView(
+            vv,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER),
+        )
+        vv.setOnPreparedListener { mp ->
+            duration = mp.duration
+            vv.start()
+            playing = true
+        }
+        vv.setOnCompletionListener { playing = false }
+        vv.setOnErrorListener { _, _, _ ->
+            failed = true
+            true
+        }
+        vv.setVideoURI(Uri.fromFile(file))
+        Pair(frame, vv)
+    }
+    val video = holder.second
+
+    DisposableEffect(holder) {
+        s.stopHook = {
+            try {
+                video.pause()
+            } catch (_: Exception) {
+            }
+            playing = false
+        }
+        onDispose {
+            s.stopHook = null
+            try {
+                video.stopPlayback()
+            } catch (_: Exception) {
+            }
+        }
+    }
+    LaunchedEffect(holder) {
+        while (true) {
+            if (!dragging) {
+                try {
+                    position = video.currentPosition
+                    playing = video.isPlaying
+                } catch (_: Exception) {
+                }
+            }
+            kotlinx.coroutines.delay(200)
+        }
+    }
+
+    fun toggle() {
+        try {
+            if (video.isPlaying) {
+                video.pause()
+                playing = false
+            } else {
+                video.start()
+                playing = true
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(factory = { holder.first }, modifier = Modifier.fillMaxSize())
+        // a clear layer on top: tap hides or shows the bars, double tap plays or pauses
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { chrome.value = !chrome.value },
+                        onDoubleTap = { toggle() },
+                    )
+                },
+        )
+        if (failed) Message("This phone can't play this video")
+        if (chrome.value && !failed) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = bottomPad)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { toggle() }) {
+                    if (playing) PauseIcon(Modifier.size(24.dp), MaterialTheme.colorScheme.onSurface) else PlayIcon(Modifier.size(24.dp), MaterialTheme.colorScheme.onSurface)
+                }
+                Text(clock(position), style = MaterialTheme.typography.labelMedium)
+                Slider(
+                    value = position.toFloat().coerceIn(0f, maxOf(duration, 1).toFloat()),
+                    onValueChange = {
+                        dragging = true
+                        position = it.toInt()
+                    },
+                    onValueChangeFinished = {
+                        try {
+                            video.seekTo(position)
+                        } catch (_: Exception) {
+                        }
+                        dragging = false
+                    },
+                    valueRange = 0f..maxOf(duration, 1).toFloat(),
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                )
+                Text(clock(duration), style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.size(12.dp))
+            }
         }
     }
 }

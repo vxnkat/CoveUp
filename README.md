@@ -7,7 +7,7 @@
 **Your private, offline vault for images, PDFs and documents, in a fast, native Android app.**  
 No account. No ads. No internet permission. One small APK.
 
-<p><img src="https://img.shields.io/badge/release-v1.0.4-0D0D0D?style=flat-square&labelColor=6B7280" alt="release v1.0.4"> <img src="https://img.shields.io/badge/platform-Android%208.0%2B-0D0D0D?style=flat-square&labelColor=6B7280" alt="platform Android 8.0+"> <img src="https://img.shields.io/badge/internet-not%20needed-0D0D0D?style=flat-square&labelColor=6B7280" alt="internet not needed"> <img src="https://img.shields.io/badge/license-GPL--3.0-0D0D0D?style=flat-square&labelColor=6B7280" alt="license GPL-3.0"> <img src="https://img.shields.io/badge/built%20with-Kotlin%20%2B%20Compose-0D0D0D?style=flat-square&labelColor=6B7280" alt="built with Kotlin + Compose"></p>
+<p><img src="https://img.shields.io/badge/release-v1.0.5-0D0D0D?style=flat-square&labelColor=6B7280" alt="release v1.0.5"> <img src="https://img.shields.io/badge/platform-Android%208.0%2B-0D0D0D?style=flat-square&labelColor=6B7280" alt="platform Android 8.0+"> <img src="https://img.shields.io/badge/internet-not%20needed-0D0D0D?style=flat-square&labelColor=6B7280" alt="internet not needed"> <img src="https://img.shields.io/badge/license-GPL--3.0-0D0D0D?style=flat-square&labelColor=6B7280" alt="license GPL-3.0"> <img src="https://img.shields.io/badge/built%20with-Kotlin%20%2B%20Compose-0D0D0D?style=flat-square&labelColor=6B7280" alt="built with Kotlin + Compose"></p>
 
 </div>
 
@@ -27,20 +27,14 @@ Add your screenshots here. Put the images in the docs folder, then uncomment:
 
 Cove Up keeps your personal documents in one place on your phone, sorted into folders you create yourself. Add a photo, a PDF or a Word file, and it stays inside the app until you decide to share it or save a copy. It works completely offline.
 
-## What is new in v1.0.4
+## What is new in v1.0.5
 
-- **Lock a single file.** Give any file its own password. It is really encrypted (AES-256), so it stays protected even inside backups. Opening, deleting and restoring it from the trash all ask for the password.
-- **Lock a folder.** Keep a folder behind your app PIN, pattern or fingerprint, and hide its files from search and favourites.
-- **Trash bin.** Deleted files and folders wait 30 days and can be restored.
-- **Select many files.** Long-press a file, then move, share or delete a whole batch.
-- **Sort and grid view.** Sort by name, date or size, and switch between a list and a grid.
-- **Favourites.** Star a file to pin it to the top of Home.
-- **Storage screen.** See the space used by every folder, your backups and the trash.
-- **Password-protected backups.** Protect a backup with a password. It is a standard AES-256 ZIP that also opens in 7-Zip.
-- **Scan documents.** Photograph a page, drag the four corners to straighten it, brighten it, and save one or many pages as a PDF or pictures.
-- **Choose the page order.** Put the files in the order you want before they become one file.
-- **What's new pop-up.** After the tour, and after every update, a pop-up lists what is new.
-- **Fixes.** The PIN and pattern set-up screens are centred, and the About page credits the author.
+- **Folder locks with their own PIN, pattern or password.** Every locked folder has its own lock, separate from the app lock. Pick a PIN, a pattern or a password for each folder.
+- **GIFs and videos.** Add GIFs and MP4 videos exactly as they are (no conversion). They play inside the app and work with locking, sharing, favourites, the trash and backups.
+- **Hand-written start-up.** "Cove Up" is written by hand when the app opens.
+- **Centred lock screens.** The PIN and pattern screens sit in the middle of the screen.
+- **Locked folders stay hidden.** Files of a locked folder never show in the Files tab, search or favourites.
+- **Big libraries.** Daily automatic backup pauses when your files are over 1 GB (videos can be large). Manual backups always work.
 
 ## Features
 
@@ -50,7 +44,7 @@ Cove Up keeps your personal documents in one place on your phone, sorted into fo
 | **Folders, like albums** | Create your own folders and keep every image, PDF and document in order. Rename, move, share or delete from a long-press menu. |
 | **Add anything** | Import images, PDFs, Word and text files, take a photo with the built-in camera, or use *Share to Cove Up* from your gallery or file manager. |
 | **PDF or same format** | When you save an image, choose to turn it into a PDF or keep it as it is. |
-| **Opens inside the app** | Images, PDFs, Word (.docx) and text files open right in Cove Up. No other app needed. |
+| **Opens inside the app** | Images, GIFs, videos, PDFs, Word (.docx) and text files open right in Cove Up. No other app needed. |
 | **Long-press menus** | Folders: Open, Rename, Share, Backup as ZIP (you pick where to save), Delete. Files: Open, Rename, Move, Share, Save to device, Delete. Every share and delete asks you to confirm. |
 | **Backup and restore** | Back up everything to one ZIP and restore it later. |
 | **Looks good** | System, Light and Dark themes, a start-up animation where dots run along the icon, and an About page with the build version, features and source link. |
@@ -72,7 +66,7 @@ Cove Up keeps your personal documents in one place on your phone, sorted into fo
 | **App tour** | New users get a short guide with a Skip button. After an update, a small card at the top right shows what is new. |
 | **Tidier Home** | The Recent list is gone, so Home shows just your folders. |
 | **Lock a single file** | Give any file its own password. It is really encrypted (AES-256), so it stays protected even inside backups. Opening, deleting and restoring it from the trash all ask for the password. |
-| **Lock a folder** | Keep a folder behind your app PIN, pattern or fingerprint, and hide its files from search and favourites. |
+| **Lock a folder** | Give a folder its own PIN, pattern or password, and hide its files from the Files tab, search and favourites. |
 | **Trash bin** | Deleted files and folders wait 30 days and can be restored. |
 | **Select many files** | Long-press a file, then move, share or delete a whole batch. |
 | **Sort and grid view** | Sort by name, date or size, and switch between a list and a grid. |
@@ -81,6 +75,8 @@ Cove Up keeps your personal documents in one place on your phone, sorted into fo
 | **Password-protected backups** | Protect a backup with a password. It is a standard AES-256 ZIP that also opens in 7-Zip. |
 | **Scan documents** | Photograph a page, drag the four corners to straighten it, brighten it, and save one or many pages as a PDF or pictures. |
 | **Choose the page order** | Put the files in the order you want before they become one file. |
+| **Folder locks with their own PIN, pattern or password** | Every locked folder has its own lock, separate from the app lock. Pick a PIN, a pattern or a password for each folder. |
+| **GIFs and videos** | Add GIFs and MP4 videos exactly as they are (no conversion). They play inside the app and work with locking, sharing, favourites, the trash and backups. |
 
 ## Install
 
@@ -88,7 +84,7 @@ Cove Up keeps your personal documents in one place on your phone, sorted into fo
 2. Open the file on your phone. If Android asks, allow installs from your browser or file manager.
 3. Open **Cove Up** and start adding files.
 
-> **Updating from v1.0.3?** Just open the new APK. It installs over the old app and keeps all your files, because both are signed with the same key. Coming from v1.0.0 to v1.0.2? Back up first (Settings > Backup Options), uninstall once, then restore.
+> **Updating from v1.0.3 or v1.0.4?** Just open the new APK. It installs over the old app and keeps all your files, because every release is signed with the same key.
 
 ## Build it yourself
 
@@ -99,7 +95,7 @@ You need JDK 17 or newer and the Android SDK, or just open the folder in Android
 # APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-To publish on GitHub, add four repository secrets (*Settings > Secrets and variables > Actions*): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Then run *Actions > Build APK* with a tag such as `v1.0.4`. Always sign with the same key and raise `versionCode` in `app/build.gradle.kts` for every release.
+To publish on GitHub, add four repository secrets (*Settings > Secrets and variables > Actions*): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Then run *Actions > Build APK* with a tag such as `v1.0.5`. Always sign with the same key and raise `versionCode` in `app/build.gradle.kts` for every release.
 
 ## Privacy
 

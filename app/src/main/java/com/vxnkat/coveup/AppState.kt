@@ -66,6 +66,8 @@ sealed interface Route {
     data object Trash : Route
     data object Storage : Route
     data object Scan : Route
+    data class SetupFolderPin(val folder: String) : Route
+    data class SetupFolderPattern(val folder: String) : Route
 }
 
 sealed interface MenuTarget {
@@ -89,7 +91,7 @@ class PasswordRequest(
 )
 
 /** Asks for the app PIN / pattern / fingerprint before something private opens. */
-class Gate(val title: String, val onSuccess: () -> Unit)
+class Gate(val title: String, val onSuccess: () -> Unit, val folder: String? = null)
 
 class LinkRequest(val title: String, val text: String, val url: String)
 
@@ -114,7 +116,9 @@ class AppState(val activity: Activity) {
 
     private companion object {
         /** The build whose "What's new" pop-up people have already seen. A hotfix keeps this number. */
-        const val WHATS_NEW_CODE = 5
+        const val WHATS_NEW_CODE = 7
+        /** Above this many bytes the daily automatic backup pauses (videos can be huge). */
+        const val AUTO_BACKUP_LIMIT = 1_000_000_000L
     }
 
     private val ctx: Context = activity
@@ -156,6 +160,8 @@ class AppState(val activity: Activity) {
     var autoLockSec by mutableIntStateOf(security.autoLockSec)
     var secureOn by mutableStateOf(security.secureScreen)
     var securityMenu by mutableStateOf<String?>(null)
+    var folderLockChoice by mutableStateOf<String?>(null)
+    var stopHook: (() -> Unit)? = null
     var backupMenu by mutableStateOf<BackupInfo?>(null)
     var showTour by mutableStateOf(false)
     var showWhatsNew by mutableStateOf(false)
@@ -380,6 +386,7 @@ class AppState(val activity: Activity) {
                     vault.filesIn(vault.folder(name)).forEach { trashStore.add(it, name) }
                     vault.deleteFolder(name)
                 }
+                security.clearFolderLock(name)
                 lockedFolders = lockedFolders - name
                 security.lockedFolders = lockedFolders
                 unlockedFolders = unlockedFolders - name
@@ -756,9 +763,9 @@ class AppState(val activity: Activity) {
     /** How many of the picked files can go into a single combined file. */
     fun mergeableCount(): Int = incoming.count {
         when (kindOf(it.name)) {
-            Kind.IMAGE, Kind.PDF, Kind.TEXT -> true
+            Kind.IMAGE, Kind.GIF, Kind.PDF, Kind.TEXT -> true
             Kind.DOC -> it.name.substringAfterLast('.', "").lowercase() == "docx"
-            Kind.OTHER -> false
+            Kind.VIDEO, Kind.OTHER -> false
         }
     }
 
@@ -1076,6 +1083,7 @@ class AppState(val activity: Activity) {
         addSheetOpen = false
         securityMenu = null
         backupMenu = null
+        folderLockChoice = null
         themeDialog = false
         formatDialog = false
         autoLockDialog = false
@@ -1102,6 +1110,7 @@ class AppState(val activity: Activity) {
     }
 
     fun onBackground() {
+        stopHook?.invoke()
         leftAt = SystemClock.elapsedRealtime()
     }
 
@@ -1207,6 +1216,8 @@ class AppState(val activity: Activity) {
         launchRestore()
     }
 
+    val autoBackupPaused: Boolean get() = usedBytes > AUTO_BACKUP_LIMIT
+
     fun chooseAutoBackup(on: Boolean) {
         autoBackupOn = on
         prefs.autoBackup = on
@@ -1219,6 +1230,7 @@ class AppState(val activity: Activity) {
         val now = System.currentTimeMillis()
         if (now - prefs.lastAutoBackup < 24L * 60L * 60L * 1000L) return
         if (vault.allFiles().isEmpty()) return
+        if (autoBackupPaused) return
         autoRunning = true
         scope.launch {
             try {
@@ -1379,6 +1391,7 @@ class AppState(val activity: Activity) {
 
     fun folderHidden(name: String): Boolean = name in lockedFolders && name !in unlockedFolders
 
+    /** The app's own PIN / pattern check (also used by a folder locked in v1.0.4). */
     fun askGate(title: String, onSuccess: () -> Unit) {
         if (!security.enabled) {
             onSuccess()
@@ -1387,10 +1400,41 @@ class AppState(val activity: Activity) {
         gate = Gate(title, onSuccess)
     }
 
-    /** Runs [block] right away, or after the PIN / pattern check when the folder is locked. */
+    /** Asks for the folder's OWN PIN, pattern or password. */
+    fun askFolderGate(name: String, title: String, onSuccess: () -> Unit) {
+        when (security.folderLockType(name)) {
+            "pin", "pattern" -> gate = Gate(title, onSuccess, folder = name)
+            "password" -> {
+                passwordRequest = PasswordRequest(title, "Enter the password for \"$name\".", "Unlock") { pw, done ->
+                    scope.launch {
+                        val wait = lockoutSeconds()
+                        if (wait > 0) {
+                            done("Too many tries. Try again in $wait s")
+                            return@launch
+                        }
+                        val ok = withContext(Dispatchers.IO) { security.checkFolderLock(name, pw) }
+                        if (afterAttempt(ok)) {
+                            done(null)
+                            onSuccess()
+                        } else {
+                            done("Wrong password")
+                        }
+                    }
+                }
+            }
+            else -> askGate(title, onSuccess)
+        }
+    }
+
+    fun tryFolderLock(folder: String, secret: String): Boolean {
+        if (lockoutSeconds() > 0) return false
+        return afterAttempt(security.checkFolderLock(folder, secret))
+    }
+
+    /** Runs [block] right away, or after the folder's own lock check when the folder is locked. */
     fun guardFolder(name: String, block: () -> Unit) {
         if (folderHidden(name)) {
-            askGate("Unlock \"$name\"") {
+            askFolderGate(name, "Unlock \"$name\"") {
                 unlockedFolders = unlockedFolders + name
                 block()
             }
@@ -1401,11 +1445,35 @@ class AppState(val activity: Activity) {
 
     fun openFolder(name: String) = guardFolder(name) { push(Route.Folder(name)) }
 
+    /** "Lock folder": first choose PIN, pattern or password. */
     fun lockFolder(name: String) {
-        if (!security.enabled) {
-            toast("Set a PIN or pattern in Settings > Security first")
-            return
+        folderLockChoice = name
+    }
+
+    fun askChangeFolderLock(name: String) {
+        askFolderGate(name, "Change the lock of \"$name\"") { folderLockChoice = name }
+    }
+
+    fun startFolderLock(name: String, type: String) {
+        folderLockChoice = null
+        when (type) {
+            "pin" -> push(Route.SetupFolderPin(name))
+            "pattern" -> push(Route.SetupFolderPattern(name))
+            else -> passwordRequest = PasswordRequest(
+                title = "Folder password",
+                message = "Choose a password for \"$name\". If you forget it, you can't open the folder.",
+                okLabel = "Lock",
+                confirm = true,
+                minLength = 4,
+            ) { pw, done ->
+                saveFolderLock(name, "password", pw)
+                done(null)
+            }
         }
+    }
+
+    fun saveFolderLock(name: String, type: String, secret: String) {
+        security.setFolderLock(name, type, secret)
         lockedFolders = lockedFolders + name
         security.lockedFolders = lockedFolders
         unlockedFolders = unlockedFolders - name
@@ -1414,7 +1482,8 @@ class AppState(val activity: Activity) {
     }
 
     fun askRemoveFolderLock(name: String) {
-        askGate("Remove lock from \"$name\"") {
+        askFolderGate(name, "Remove lock from \"$name\"") {
+            security.clearFolderLock(name)
             lockedFolders = lockedFolders - name
             security.lockedFolders = lockedFolders
             unlockedFolders = unlockedFolders - name
@@ -1426,6 +1495,7 @@ class AppState(val activity: Activity) {
         favourites = favourites.map { if (it.startsWith("$old/")) "$newName/" + it.removePrefix("$old/") else it }.toSet()
         prefs.favourites = favourites
         if (old in lockedFolders) {
+            security.renameFolderLock(old, newName)
             lockedFolders = lockedFolders - old + newName
             security.lockedFolders = lockedFolders
         }
