@@ -125,7 +125,7 @@ fun Splash(onFinished: () -> Unit) {
         Modifier
             .fillMaxSize()
             .alpha(out.value)
-            .background(bg),
+            .appBackground(),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(

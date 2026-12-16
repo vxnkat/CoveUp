@@ -255,7 +255,6 @@ fun GateScreen(s: AppState) {
 
 @Composable
 private fun AuthScreen(s: AppState, title: String, spec: AuthSpec, canCancel: Boolean, onCancel: () -> Unit, onSuccess: () -> Unit) {
-    val brush = LocalBackdrop.current
     var method by remember { mutableIntStateOf(if (spec.pin) 0 else 1) } // 0 = PIN, 1 = pattern
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
@@ -292,9 +291,7 @@ private fun AuthScreen(s: AppState, title: String, spec: AuthSpec, canCancel: Bo
     Box(
         Modifier
             .fillMaxSize()
-            .then(
-                if (brush != null) Modifier.background(brush) else Modifier.background(MaterialTheme.colorScheme.background),
-            )
+            .appBackground()
             .pointerInput(Unit) { detectTapGestures { } }, // swallow touches so nothing underneath can be tapped
     ) {
         Column(

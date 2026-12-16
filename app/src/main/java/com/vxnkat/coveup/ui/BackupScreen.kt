@@ -128,8 +128,7 @@ private fun BackupRow(s: AppState, b: BackupInfo) {
         Modifier
             .fillMaxWidth()
             .padding(bottom = 10.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .card(18.dp)
             .clickable { s.backupMenu = b }
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

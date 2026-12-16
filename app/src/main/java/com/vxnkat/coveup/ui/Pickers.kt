@@ -98,18 +98,16 @@ private fun OptionRow(selected: Boolean, title: String, sub: String?, onClick: (
     }
 }
 
-private val themeNames = listOf("System", "Light", "Dark", "Crimson", "Nebula", "Gradient", "RGB")
+private val themeNames = listOf("System", "Light", "Dark", "Crimson", "Nebula")
 private val themeSubs = listOf(
     "Follows your phone",
-    "Bright and clean",
-    "Easy on the eyes",
+    "Clean and bright, with a soft blue",
+    "Deep navy with a blue glow (Premium)",
     "Deep dark with a red glow",
     "Midnight purple",
-    "Blue, purple and pink blend",
-    "Colours drift slowly, all the time",
 )
 
-fun themeName(mode: Int): String = themeNames[mode.coerceIn(0, 6)]
+fun themeName(mode: Int): String = themeNames[mode.coerceIn(0, 4)]
 
 private fun formatSub(f: ImageFormat): String = when (f) {
     ImageFormat.ASK -> "Choose every time you add an image"
@@ -124,7 +122,7 @@ private fun formatSub(f: ImageFormat): String = when (f) {
 @Composable
 fun ThemePickerDialog(s: AppState) {
     PickerShell("Theme", "Pick how Cove Up looks", "Close", { s.themeDialog = false }) {
-        for (i in 0 until 7) {
+        for (i in 0 until 5) {
             OptionRow(
                 selected = s.themeMode == i,
                 title = themeNames[i],

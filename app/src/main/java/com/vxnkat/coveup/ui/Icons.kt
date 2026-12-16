@@ -72,26 +72,15 @@ fun ThemeIcon(mode: Int, tileSize: Dp = 42.dp) {
                 drawCircle(Color(0xFF8A8A85), radius = 7f * u, center = c)
             }
             1 -> {
-                drawRect(Color(0xFFF4F4F2), topLeft = Offset.Zero, size = Size(40f * u, 40f * u))
-                val sun = Color(0xFFF5A623)
-                drawCircle(sun, radius = 6f * u, center = c)
-                for (i in 0 until 8) {
-                    val a = i * PI / 4.0
-                    val dx = cos(a).toFloat()
-                    val dy = sin(a).toFloat()
-                    drawLine(
-                        sun,
-                        Offset(c.x + dx * 10f * u, c.y + dy * 10f * u),
-                        Offset(c.x + dx * 14f * u, c.y + dy * 14f * u),
-                        strokeWidth = 2.2f * u,
-                        cap = StrokeCap.Round,
-                    )
-                }
+                drawRect(Color(0xFFF2F5FC), topLeft = Offset.Zero, size = Size(40f * u, 40f * u))
+                drawRoundRect(color = Color.White, topLeft = Offset(7f * u, 9f * u), size = Size(26f * u, 10f * u), cornerRadius = CornerRadius(4f * u))
+                drawRoundRect(color = Color(0xFF2F6BFF), topLeft = Offset(7f * u, 24f * u), size = Size(26f * u, 8f * u), cornerRadius = CornerRadius(4f * u))
             }
             2 -> {
-                drawRect(Color(0xFF0D0D0D), topLeft = Offset.Zero, size = Size(40f * u, 40f * u))
-                drawCircle(Color(0xFFF2F2F2), radius = 9f * u, center = c)
-                drawCircle(Color(0xFF0D0D0D), radius = 8f * u, center = Offset(25f * u, 16f * u))
+                drawRect(Color(0xFF05070F), topLeft = Offset.Zero, size = Size(40f * u, 40f * u))
+                drawCircle(Color(0x552F6BFF), radius = 16f * u, center = Offset(4f * u, 4f * u))
+                drawRoundRect(color = Color(0xFF16213F), topLeft = Offset(7f * u, 9f * u), size = Size(26f * u, 10f * u), cornerRadius = CornerRadius(4f * u))
+                drawRoundRect(color = Color(0xFF2F6BFF), topLeft = Offset(7f * u, 24f * u), size = Size(26f * u, 8f * u), cornerRadius = CornerRadius(4f * u))
             }
             3 -> {
                 drawRect(Color(0xFF1D0D10), topLeft = Offset.Zero, size = Size(40f * u, 40f * u))

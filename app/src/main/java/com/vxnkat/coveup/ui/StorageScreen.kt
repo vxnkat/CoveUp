@@ -45,8 +45,7 @@ fun StorageScreen(s: AppState) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .card(22.dp)
                         .padding(18.dp),
                 ) {
                     Text("Cove Up uses", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

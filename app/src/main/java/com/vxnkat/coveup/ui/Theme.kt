@@ -24,42 +24,44 @@ import androidx.compose.ui.unit.sp
 import com.vxnkat.coveup.R
 import kotlinx.coroutines.delay
 
+// Premium Light: soft blue-white, white cards, one strong blue accent.
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF0D0D0D),
-    onPrimary = Color(0xFFF5F5F3),
-    background = Color(0xFFF4F4F2),
-    onBackground = Color(0xFF0D0D0D),
+    primary = Color(0xFF2F6BFF),
+    onPrimary = Color.White,
+    background = Color(0xFFF2F5FC),
+    onBackground = Color(0xFF0A1022),
     surface = Color.White,
-    onSurface = Color(0xFF0D0D0D),
-    surfaceVariant = Color(0xFFEAEAE7),
-    onSurfaceVariant = Color(0xFF74746F),
-    outline = Color(0xFF9A9A95),
-    outlineVariant = Color(0xFFE3E3DF),
-    error = Color(0xFFD93F45),
-    secondaryContainer = Color(0xFFEAEAE7),
-    onSecondaryContainer = Color(0xFF0D0D0D),
+    onSurface = Color(0xFF0A1022),
+    surfaceVariant = Color(0xFFE6ECFA),
+    onSurfaceVariant = Color(0xFF66708A),
+    outline = Color(0xFF98A2BE),
+    outlineVariant = Color(0xFFDDE5F7),
+    error = Color(0xFFD93F55),
+    secondaryContainer = Color(0xFFE6ECFA),
+    onSecondaryContainer = Color(0xFF0A1022),
     surfaceContainerLow = Color.White,
     surfaceContainer = Color.White,
     surfaceContainerHigh = Color.White,
 )
 
+// Premium Dark (the default): deep navy with a blue glow, like the reference design.
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFF2F2F2),
-    onPrimary = Color(0xFF0D0D0D),
-    background = Color.Black,
-    onBackground = Color.White,
-    surface = Color(0xFF161616),
-    onSurface = Color(0xFFF2F2F2),
-    surfaceVariant = Color(0xFF262626),
-    onSurfaceVariant = Color(0xFF8C8C8C),
-    outline = Color(0xFF6E6E6E),
-    outlineVariant = Color(0xFF2A2A2A),
-    error = Color(0xFFFF6369),
-    secondaryContainer = Color(0xFF262626),
-    onSecondaryContainer = Color(0xFFF2F2F2),
-    surfaceContainerLow = Color(0xFF161616),
-    surfaceContainer = Color(0xFF161616),
-    surfaceContainerHigh = Color(0xFF1E1E1E),
+    primary = Color(0xFF2F6BFF),
+    onPrimary = Color.White,
+    background = Color(0xFF05070F),
+    onBackground = Color(0xFFF4F7FF),
+    surface = Color(0xFF0D1426),
+    onSurface = Color(0xFFF4F7FF),
+    surfaceVariant = Color(0xFF16213F),
+    onSurfaceVariant = Color(0xFF8E98B3),
+    outline = Color(0xFF4A5678),
+    outlineVariant = Color(0xFF1C2749),
+    error = Color(0xFFFF6B7A),
+    secondaryContainer = Color(0xFF16213F),
+    onSecondaryContainer = Color(0xFFF4F7FF),
+    surfaceContainerLow = Color(0xFF0D1426),
+    surfaceContainer = Color(0xFF0D1426),
+    surfaceContainerHigh = Color(0xFF16213F),
 )
 
 private val CrimsonColors = darkColorScheme(
@@ -100,63 +102,13 @@ private val NebulaColors = darkColorScheme(
     surfaceContainerHigh = Color(0xFF241F45),
 )
 
-/** The picture behind every screen for the Gradient and RGB themes (null = plain colour). */
+/** Kept so older code compiles; the Gradient and RGB themes are gone, so this is always null. */
 val LocalBackdrop = compositionLocalOf<Brush?> { null }
 
-private val GradientColors = darkColorScheme(
-    primary = Color(0xFFFFFFFF),
-    onPrimary = Color(0xFF2A1250),
-    background = Color(0xFF120F2B),
-    onBackground = Color(0xFFF6F3FF),
-    surface = Color(0xFF1B1740),
-    onSurface = Color(0xFFF6F3FF),
-    surfaceVariant = Color(0xFF2D2760),
-    onSurfaceVariant = Color(0xFFB9B2E6),
-    outline = Color(0xFF8179C0),
-    outlineVariant = Color(0xFF3A3378),
-    error = Color(0xFFFF8FA3),
-    secondaryContainer = Color(0xFF2D2760),
-    onSecondaryContainer = Color(0xFFF6F3FF),
-    surfaceContainerLow = Color(0xFF1B1740),
-    surfaceContainer = Color(0xFF1B1740),
-    surfaceContainerHigh = Color(0xFF2D2760),
-)
-
-private val GradientBrush = Brush.linearGradient(
-    colors = listOf(Color(0xFF1A2A6C), Color(0xFF5B2C91), Color(0xFFB21F5B)),
-)
-
-private fun rgbScheme(h: Float): ColorScheme = darkColorScheme(
-    primary = Color.hsv(h, 0.55f, 1f),
-    onPrimary = Color(0xFF0B0B10),
-    background = Color(0xFF0D0D14),
-    onBackground = Color(0xFFF1F1F7),
-    surface = Color(0xFF16161F),
-    onSurface = Color(0xFFF1F1F7),
-    surfaceVariant = Color.hsv(h, 0.35f, 0.24f),
-    onSurfaceVariant = Color(0xFFA9A9BC),
-    outline = Color(0xFF7C7C90),
-    outlineVariant = Color(0xFF2A2A36),
-    error = Color(0xFFFF7A85),
-    secondaryContainer = Color.hsv(h, 0.35f, 0.24f),
-    onSecondaryContainer = Color(0xFFF1F1F7),
-    surfaceContainerLow = Color(0xFF16161F),
-    surfaceContainer = Color(0xFF16161F),
-    surfaceContainerHigh = Color(0xFF1E1E2A),
-)
-
-private fun rgbBrush(h: Float): Brush = Brush.linearGradient(
-    colors = listOf(
-        Color.hsv(h, 0.60f, 0.26f),
-        Color.hsv((h + 70f) % 360f, 0.60f, 0.16f),
-        Color.hsv((h + 140f) % 360f, 0.60f, 0.24f),
-    ),
-)
-
-/** 0 = system, 1 = light, 2 = dark, 3 = crimson, 4 = nebula, 5 = gradient, 6 = rgb */
+/** 0 = system, 1 = light, 2 = dark, 3 = crimson, 4 = nebula */
 fun isDarkMode(mode: Int, systemDark: Boolean): Boolean = when (mode) {
     1 -> false
-    2, 3, 4, 5, 6 -> true
+    2, 3, 4 -> true
     else -> systemDark
 }
 
@@ -185,35 +137,16 @@ private val AppTypography = Typography(
 
 @Composable
 fun CoveUpTheme(mode: Int, systemDark: Boolean, content: @Composable () -> Unit) {
-    // the RGB theme slowly walks round the colour wheel (1 degree every quarter second = 90 s per lap)
-    var hue by remember { mutableFloatStateOf(210f) }
-    LaunchedEffect(mode) {
-        if (mode == 6) {
-            while (true) {
-                delay(250)
-                hue = (hue + 1f) % 360f
-            }
-        }
-    }
-
     val scheme = when (mode) {
         3 -> CrimsonColors
         4 -> NebulaColors
-        5 -> GradientColors
-        6 -> rgbScheme(hue)
         else -> if (isDarkMode(mode, systemDark)) DarkColors else LightColors
     }
-    val brush: Brush? = when (mode) {
-        5 -> GradientBrush
-        6 -> rgbBrush(hue)
-        else -> null
-    }
-
-    CompositionLocalProvider(LocalBackdrop provides brush) {
+    CompositionLocalProvider(LocalBackdrop provides null) {
         MaterialTheme(colorScheme = scheme, typography = AppTypography) {
             // Gives every screen a proper default text/icon colour.
             Surface(
-                color = if (brush != null) Color.Transparent else MaterialTheme.colorScheme.background,
+                color = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 content = content,
             )

@@ -5,9 +5,9 @@ import android.content.Context
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("coveup", Context.MODE_PRIVATE)
 
-    /** 0 = system, 1 = light, 2 = dark, 3 = crimson, 4 = nebula, 5 = gradient, 6 = rgb */
+    /** 0 = system, 1 = light, 2 = dark, 3 = crimson, 4 = nebula (old Gradient / RGB become Dark) */
     var theme: Int
-        get() = sp.getInt("theme", 0).coerceIn(0, 6)
+        get() = sp.getInt("theme", 0).let { if (it in 0..4) it else 2 }
         set(v) = sp.edit().putInt("theme", v).apply()
 
     /** What to do with images that are imported (see [ImageFormat]). */

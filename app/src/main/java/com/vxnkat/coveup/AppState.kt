@@ -116,7 +116,7 @@ class AppState(val activity: Activity) {
 
     private companion object {
         /** The build whose "What's new" pop-up people have already seen. A hotfix keeps this number. */
-        const val WHATS_NEW_CODE = 7
+        const val WHATS_NEW_CODE = 8
         /** Above this many bytes the daily automatic backup pauses (videos can be huge). */
         const val AUTO_BACKUP_LIMIT = 1_000_000_000L
     }

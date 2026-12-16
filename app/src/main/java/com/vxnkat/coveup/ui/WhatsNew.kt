@@ -35,21 +35,20 @@ import com.vxnkat.coveup.AppState
 private class NewItem(val title: String, val body: String, val fresh: Boolean)
 
 private val newItems = listOf(
-    NewItem("Folder locks with their own PIN, pattern or password", "Every locked folder now has its own lock, separate from your app lock. Choose a PIN, a pattern or a password for each one.", true),
-    NewItem("GIFs and videos", "Add GIFs and MP4 videos exactly as they are. They play right inside the app, and can be locked, shared, favourited and backed up like any file.", true),
-    NewItem("Hand-written start-up", "\"Cove Up\" is now written by hand when the app opens.", true),
-    NewItem("Centred lock screens", "The PIN and pattern screens sit in the middle of the screen.", true),
-    NewItem("Locked folders stay hidden", "Files of a locked folder no longer show in the Files tab, search or favourites.", true),
+    NewItem("The Premium look", "A new deep-navy design with a soft blue glow, rounded cards, blue accent chips and a floating pill bar at the bottom. It is the default Dark theme.", true),
+    NewItem("A brighter Light theme", "The white theme got the same design: clean white cards on a soft blue-white background.", true),
+    NewItem("A new Home", "A friendly greeting, a search bar, your favourites as blue cards, and your folders as wide cards with a menu button.", true),
+    NewItem("Round + button", "Add files, a photo or a scan from the round blue button next to the bottom bar.", true),
+    NewItem("Themes", "System, Light, Dark, Crimson and Nebula. The RGB and Gradient themes are gone.", true),
 )
 
 private val olderItems = listOf(
-    NewItem("Lock single files", "Give a file its own password. It is really encrypted, also inside backups.", false),
-    NewItem("Trash bin", "Deleted files wait 30 days and can be restored.", false),
-    NewItem("Select many, sort and grid", "Move, share or delete a batch, sort by name, date or size, and switch to a grid.", false),
-    NewItem("Favourites and Storage", "Pin files to the top of Home, and see how much space everything uses.", false),
-    NewItem("Password-protected backups", "Protect a backup with a password (standard AES-256 ZIP).", false),
-    NewItem("Scan documents", "Straighten, brighten and save pages as a PDF.", false),
-    NewItem("App lock, backups and themes", "PIN, pattern or fingerprint, daily automatic backups, and six themes.", false),
+    NewItem("Folders with their own lock", "A PIN, pattern or password for each locked folder.", false),
+    NewItem("GIFs and videos", "Add GIFs and MP4 videos as they are and play them inside the app.", false),
+    NewItem("Lock single files", "Give a file its own password. It is really encrypted.", false),
+    NewItem("Trash, favourites and storage", "Deleted files wait 30 days, pin favourites, and see what uses space.", false),
+    NewItem("Select many, sort and grid", "Move, share or delete a batch, and sort by name, date or size.", false),
+    NewItem("Scan and backups", "Scan paper documents, make password-protected backups, and get a daily automatic backup.", false),
 )
 
 /** Pop-up with an X at the top right, a "What's new" banner, a scrollable list and a "Got it" button. */

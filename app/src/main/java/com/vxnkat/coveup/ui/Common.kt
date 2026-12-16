@@ -104,7 +104,9 @@ fun TopBar(title: String, onBack: (() -> Unit)?, trailing: @Composable RowScope.
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) { Icon(PhosphorIcons.Regular.ArrowLeft, "Back") }
+            Spacer(Modifier.width(8.dp))
+            CircleButton(onClick = onBack) { Icon(PhosphorIcons.Regular.ArrowLeft, "Back", Modifier.size(22.dp)) }
+            Spacer(Modifier.width(12.dp))
         } else {
             Spacer(Modifier.width(12.dp))
         }
@@ -171,6 +173,63 @@ fun FolderCard(f: FolderInfo, modifier: Modifier, onClick: () -> Unit, onLong: (
     }
 }
 
+/** A folder as a wide card: icon, name, chips with the number of items and the size, and a menu button. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FolderTile(f: FolderInfo, locked: Boolean, onClick: () -> Unit, onLong: () -> Unit, onMenu: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val accent = MaterialTheme.colorScheme.primary
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .card(20.dp)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLong()
+                },
+            )
+            .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(PhosphorIcons.Regular.FolderSimple, null, Modifier.size(24.dp), tint = accent) }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (locked) "Locked folder" else "Folder",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = onMenu) {
+                Icon(PhosphorIcons.Regular.DotsThree, "More", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (locked) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) { LockIcon(Modifier.size(14.dp), MaterialTheme.colorScheme.onSurfaceVariant) }
+            } else {
+                InfoChip("${f.count} item${if (f.count == 1) "" else "s"}")
+                InfoChip(fmtSize(f.bytes))
+            }
+        }
+    }
+}
+
 /** A round tick box used while selecting files. */
 @Composable
 fun SelectMark(on: Boolean) {
@@ -199,8 +258,8 @@ fun FileRow(s: AppState, f: FileInfo, showFolder: Boolean, pool: List<FileInfo>)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (picked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+            .card(18.dp)
+            .then(if (picked) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)) else Modifier)
             .combinedClickable(
                 onClick = { if (s.selecting) s.toggleSelect(f) else s.open(f.folder, f.name) },
                 onLongClick = {
@@ -256,8 +315,8 @@ fun FileCard(s: AppState, f: FileInfo, pool: List<FileInfo>, modifier: Modifier 
     val picked = s.selecting && s.keyOf(f) in s.selectedKeys
     Column(
         modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (picked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+            .card(18.dp)
+            .then(if (picked) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)) else Modifier)
             .combinedClickable(
                 onClick = { if (s.selecting) s.toggleSelect(f) else s.open(f.folder, f.name) },
                 onLongClick = {
@@ -372,8 +431,7 @@ fun Panel(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surface),
+            .card(22.dp),
     ) { content() }
 }
 

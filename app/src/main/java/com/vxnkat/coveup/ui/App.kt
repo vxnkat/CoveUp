@@ -59,12 +59,7 @@ fun CoveUpApp(s: AppState) {
 
         BackHandler(enabled = s.stack.isNotEmpty()) { s.pop() }
 
-        val brush = LocalBackdrop.current
-        Box(
-            Modifier
-                .fillMaxSize()
-                .then(if (brush != null) Modifier.background(brush) else Modifier.background(MaterialTheme.colorScheme.background)),
-        ) {
+        Box(Modifier.fillMaxSize().appBackground()) {
             val top = s.stack.lastOrNull()
             Crossfade(targetState = top, label = "route") { r ->
                 when (r) {
@@ -103,44 +98,8 @@ fun CoveUpApp(s: AppState) {
 @Composable
 private fun MainShell(s: AppState) {
     Scaffold(
-        containerColor = if (LocalBackdrop.current != null) Color.Transparent else MaterialTheme.colorScheme.background,
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                val items = listOf(
-                    Triple("Home", PhosphorIcons.Regular.House, 0),
-                    Triple("Files", PhosphorIcons.Regular.Files, 1),
-                    Triple("Settings", PhosphorIcons.Regular.Gear, 2),
-                )
-                items.forEach { (label, icon, idx) ->
-                    NavigationBarItem(
-                        selected = s.tab == idx,
-                        onClick = { s.tab = idx },
-                        icon = { Icon(icon, label) },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unselectedIconColor = MaterialTheme.colorScheme.outline,
-                            unselectedTextColor = MaterialTheme.colorScheme.outline,
-                        ),
-                    )
-                }
-            }
-        },
-        floatingActionButton = {
-            if (s.tab != 2 && !s.selecting) {
-                FloatingActionButton(
-                    onClick = {
-                        s.addSheetFolder = null
-                        s.addSheetOpen = true
-                    },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(18.dp),
-                ) { Icon(PhosphorIcons.Regular.Plus, "Add") }
-            }
-        },
+        containerColor = Color.Transparent,
+        bottomBar = { PremiumNavBar(s) },
     ) { pad: PaddingValues ->
         Box(Modifier.padding(pad)) {
             when (s.tab) {

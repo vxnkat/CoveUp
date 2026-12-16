@@ -30,6 +30,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +64,6 @@ private class TourPage(val icon: @Composable () -> Unit, val title: String, val 
 /** First-time guide. Swipe through, or skip. */
 @Composable
 fun TourScreen(s: AppState) {
-    val brush = LocalBackdrop.current
     val ink = MaterialTheme.colorScheme.onSurface
     val pages = remember {
         listOf(
@@ -77,7 +81,7 @@ fun TourScreen(s: AppState) {
     Box(
         Modifier
             .fillMaxSize()
-            .then(if (brush != null) Modifier.background(brush) else Modifier.background(MaterialTheme.colorScheme.background))
+            .appBackground()
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         Column(
@@ -91,7 +95,9 @@ fun TourScreen(s: AppState) {
             }
             HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth()) { index ->
                 val page = pages[index]
-                Column(
+                if (index == 0) {
+                    TourHero()
+                } else Column(
                     Modifier.fillMaxSize().padding(horizontal = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -130,7 +136,8 @@ fun TourScreen(s: AppState) {
                 }
             }
             val last = pager.currentPage == pages.size - 1
-            Button(
+            PillArrowButton(
+                label = if (last) "Get Started" else "Next",
                 onClick = {
                     if (last) {
                         s.finishTour()
@@ -138,17 +145,35 @@ fun TourScreen(s: AppState) {
                         scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 16.dp)
-                    .height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            ) { Text(if (last) "Get started" else "Next") }
+                modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp),
+            )
         }
+    }
+}
+
+/** The first page: big light lettering with the last line in the blue accent, like the reference. */
+@Composable
+private fun TourHero() {
+    val accent = MaterialTheme.colorScheme.primary
+    val end = if (isDarkBg()) lerp(accent, Color.White, 0.5f) else lerp(accent, Color(0xFF0A1022), 0.35f)
+    val hero = MaterialTheme.typography.displaySmall.copy(
+        fontSize = 42.sp,
+        lineHeight = 54.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = 1.sp,
+    )
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp), verticalArrangement = Arrangement.Center) {
+        Text("STORE,", style = hero)
+        Text("LOCK &", style = hero)
+        Text(
+            "FIND IT",
+            style = hero.copy(fontWeight = FontWeight.Bold, brush = Brush.horizontalGradient(listOf(accent, end))),
+        )
+        Spacer(Modifier.height(22.dp))
+        Text(
+            "A private, offline vault for your images, PDFs, videos and documents. Organise them, lock them and find anything in seconds.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

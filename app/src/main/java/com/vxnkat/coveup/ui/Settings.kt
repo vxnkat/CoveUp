@@ -57,8 +57,7 @@ fun SettingsTab(s: AppState) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .card(22.dp)
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
