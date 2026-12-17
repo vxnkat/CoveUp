@@ -7,7 +7,7 @@
 **Your private, offline vault for images, PDFs and documents, in a fast, native Android app.**  
 No account. No ads. No internet permission. One small APK.
 
-<p><img src="https://img.shields.io/badge/release-v1.0.5-0D0D0D?style=flat-square&labelColor=6B7280" alt="release v1.0.5"> <img src="https://img.shields.io/badge/platform-Android%208.0%2B-0D0D0D?style=flat-square&labelColor=6B7280" alt="platform Android 8.0+"> <img src="https://img.shields.io/badge/internet-not%20needed-0D0D0D?style=flat-square&labelColor=6B7280" alt="internet not needed"> <img src="https://img.shields.io/badge/license-GPL--3.0-0D0D0D?style=flat-square&labelColor=6B7280" alt="license GPL-3.0"> <img src="https://img.shields.io/badge/built%20with-Kotlin%20%2B%20Compose-0D0D0D?style=flat-square&labelColor=6B7280" alt="built with Kotlin + Compose"></p>
+<p><img src="https://shields.io" alt="release v1.0.6-Premium.1"> <img src="https://shields.io" alt="platform Android 8.0+"> <img src="https://shields.io" alt="internet not needed"> <img src="https://shields.io" alt="license GPL-3.0"> <img src="https://shields.io" alt="built with Kotlin + Compose"></p>
 
 </div>
 
@@ -27,14 +27,16 @@ Add your screenshots here. Put the images in the docs folder, then uncomment:
 
 Cove Up keeps your personal documents in one place on your phone, sorted into folders you create yourself. Add a photo, a PDF or a Word file, and it stays inside the app until you decide to share it or save a copy. It works completely offline.
 
-## What is new in v1.0.5
+## What is new in v1.0.6-Premium.1
 
+- **New theme update.** Refreshed visual styling and theme improvements across the app.
 - **Folder locks with their own PIN, pattern or password.** Every locked folder has its own lock, separate from the app lock. Pick a PIN, a pattern or a password for each folder.
 - **GIFs and videos.** Add GIFs and MP4 videos exactly as they are (no conversion). They play inside the app and work with locking, sharing, favourites, the trash and backups.
 - **Hand-written start-up.** "Cove Up" is written by hand when the app opens.
 - **Centred lock screens.** The PIN and pattern screens sit in the middle of the screen.
 - **Locked folders stay hidden.** Files of a locked folder never show in the Files tab, search or favourites.
 - **Big libraries.** Daily automatic backup pauses when your files are over 1 GB (videos can be large). Manual backups always work.
+- **Bug fixes & stability.** Fixed folder lock alignments along with storage, trash, and build errors.
 
 ## Features
 
@@ -84,7 +86,7 @@ Cove Up keeps your personal documents in one place on your phone, sorted into fo
 2. Open the file on your phone. If Android asks, allow installs from your browser or file manager.
 3. Open **Cove Up** and start adding files.
 
-> **Updating from v1.0.3 or v1.0.4?** Just open the new APK. It installs over the old app and keeps all your files, because every release is signed with the same key.
+> **Updating from v1.0.4 or v1.0.5?** Just open the new APK. It installs over the old app and keeps all your files, because every release is signed with the same key.
 
 ## Build it yourself
 
@@ -95,7 +97,7 @@ You need JDK 17 or newer and the Android SDK, or just open the folder in Android
 # APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-To publish on GitHub, add four repository secrets (*Settings > Secrets and variables > Actions*): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Then run *Actions > Build APK* with a tag such as `v1.0.5`. Always sign with the same key and raise `versionCode` in `app/build.gradle.kts` for every release.
+To publish on GitHub, add four repository secrets (*Settings > Secrets and variables > Actions*): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Then run *Actions > Build APK* with a tag such as `v1.0.6-Premium.1`. Always sign with the same key and raise `versionCode` in `app/build.gradle.kts` for every release.
 
 ## Privacy
 
@@ -107,7 +109,7 @@ If Cove Up is useful to you, you can buy me a coffee from *Settings > Buy me a c
 
 ## Credits & license
 
-Designed and developed by **Venkatraj** ([@vxnkat](https://github.com/vxnkat)).  
+Designed and developed by **Venkatraj** ([@vxnkat](https://github.com)).  
 Released under the **GNU GPL v3** (see `LICENSE`).
 
-Built with Jetpack Compose and Material 3, [Phosphor Icons](https://phosphoricons.com) (MIT), [ZXing](https://github.com/zxing/zxing) (Apache 2.0) and the Poppins font (SIL Open Font License).
+Built with Jetpack Compose and Material 3, [Phosphor Icons](https://phosphoricons.com) (MIT), [ZXing](https://github.com) (Apache 2.0) and the Poppins font (SIL Open Font License).
