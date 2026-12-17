@@ -1,119 +1,178 @@
-<div align="center">
+ <div align="center">
 
 <img src="docs/icon.png" width="120" alt="Cove Up icon">
 
 # Cove Up
 
-**Your private, offline vault for images, PDFs and documents, in a fast, native Android app.**  
+**Your private, offline vault for images, PDFs and documents, in a fast, native Android app.**
+
 No account. No ads. No internet permission. One small APK.
 
 <p>
-  <img src="https://shields.io" alt="release v1.0.6-Premium.1">
-  <img src="https://shields.io" alt="platform Android 8.0+">
-  <img src="https://shields.io" alt="internet not needed">
-  <img src="https://shields.io" alt="license GPL-3.0">
-  <img src="https://shields.io" alt="built with Kotlin + Compose">
+  <img src="https://img.shields.io/badge/Release-v1.0.6--Premium.1-8B5CF6?style=for-the-badge&logo=github" alt="Release">
+  <img src="https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android">
+  <img src="https://img.shields.io/badge/Internet-Not%20Required-22C55E?style=for-the-badge&logo=wifi&logoColor=white" alt="Offline">
+  <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge&logo=gnu" alt="GPL 3.0">
+  <img src="https://img.shields.io/badge/Built%20With-Kotlin%20%2B%20Compose-7F52FF?style=for-the-badge&logo=kotlin" alt="Kotlin and Compose">
 </p>
 
 </div>
 
 ---
 
-<!--
-Add your screenshots here. Put the images in the docs folder, then uncomment:
+## 📸 Screenshots
 
+<!-- Add screenshots inside the docs folder -->
+
+<!--
 <p align="center">
-  <img src="docs/screenshot-home.png" width="230">
-  <img src="docs/screenshot-viewer.png" width="230">
-  <img src="docs/screenshot-settings.png" width="230">
+  <img src="docs/screenshot-home.png" width="230" alt="Home screen">
+  <img src="docs/screenshot-viewer.png" width="230" alt="Viewer screen">
+  <img src="docs/screenshot-settings.png" width="230" alt="Settings screen">
 </p>
 -->
 
-## What is Cove Up?
+## 📱 What is Cove Up?
 
-Cove Up keeps your personal documents in one place on your phone, sorted into folders you create yourself. Add a photo, a PDF or a Word file, and it stays inside the app until you decide to share it or save a copy. It works completely offline.
+Cove Up keeps your personal documents in one place on your phone, sorted into folders you create yourself. Add a photo, a PDF or a Word file, and it stays inside the app until you decide to share it or save a copy.
 
-## What is new in v1.0.6-Premium.1
+It works completely offline.
 
-- **New theme update.** Refreshed visual styling and theme improvements across the app.
-- **Folder locks with their own PIN, pattern or password.** Every locked folder has its own lock, separate from the app lock. Pick a PIN, a pattern or a password for each folder.
-- **GIFs and videos.** Add GIFs and MP4 videos exactly as they are (no conversion). They play inside the app and work with locking, sharing, favourites, the trash and backups.
-- **Hand-written start-up.** "Cove Up" is written by hand when the app opens.
-- **Centred lock screens.** The PIN and pattern screens sit in the middle of the screen.
-- **Locked folders stay hidden.** Files of a locked folder never show in the Files tab, search or favourites.
-- **Big libraries.** Daily automatic backup pauses when your files are over 1 GB (videos can be large). Manual backups always work.
-- **Bug fixes & stability.** Fixed folder lock alignments along with storage, trash, and build errors.
+## 🆕 What's New in v1.0.6-Premium.1
 
-## Features
+- **New theme update:** Refreshed visual styling and theme improvements across the app.
+- **Folder locks:** Every locked folder has its own PIN, pattern or password, separate from the app lock.
+- **GIFs and videos:** Add GIFs and MP4 videos without conversion. They work with locking, sharing, favourites, trash and backups.
+- **Hand-written start-up:** "Cove Up" is written by hand when the app opens.
+- **Centred lock screens:** PIN and pattern screens are centred.
+- **Locked folders stay hidden:** Their files never appear in the Files tab, search or favourites.
+- **Big libraries:** Daily automatic backups pause when your files exceed 1 GB. Manual backups always work.
+- **Bug fixes and stability:** Improvements to folder lock alignment, storage, trash and build errors.
 
-| | |
-| --- | --- |
-| **Private by design** | Your files live inside the app's own hidden storage. Nothing is uploaded, and the app has **no internet permission**. |
-| **Folders, like albums** | Create your own folders and keep every image, PDF and document in order. Rename, move, share or delete from a long-press menu. |
-| **Add anything** | Import images, PDFs, Word and text files, take a photo with the built-in camera, or use *Share to Cove Up* from your gallery or file manager. |
-| **PDF or same format** | When you save an image, choose to turn it into a PDF or keep it as it is. |
-| **Opens inside the app** | Images, GIFs, videos, PDFs, Word (.docx) and text files open right in Cove Up. No other app needed. |
-| **Long-press menus** | Folders: Open, Rename, Share, Backup as ZIP (you pick where to save), Delete. Files: Open, Rename, Move, Share, Save to device, Delete. Every share and delete asks you to confirm. |
-| **Backup and restore** | Back up everything to one ZIP and restore it later. |
-| **Looks good** | System, Light and Dark themes, a start-up animation where dots run along the icon, and an About page with the build version, features and source link. |
-| **Full-screen viewer** | Images and PDFs fill the screen with pinch-to-zoom and double-tap zoom. A bottom bar gives you Zoom, Print, Save, Share, Delete and Options. Tap the screen to hide or show the bars. |
-| **More ways to save images** | PDF, JPEG, JPG, PNG or DOCX, or keep the same format. Set a default in Settings or choose every time. |
-| **Pop-up settings** | Theme and Saving images open as pop-ups with an icon for each choice. |
-| **Two new themes** | Crimson and Nebula, next to System, Light and Dark. |
-| **Smoother About page** | The sections slide in one after another, and the Buy me a coffee QR now carries the Cove Up logo in the middle. |
-| **Word pictures** | Word files show their pictures as well as their text. |
-| **App lock** | Separate from your phone's lock screen: a PIN (4 to 10 digits), a pattern, and fingerprint or face unlock on Android 9+. Choose how soon the app locks again, and optionally hide it from recent apps. |
-| **Backup Options** | An automatic backup once a day (the latest 5 are kept, the oldest is replaced) plus unlimited manual backups. They stay hidden inside the app, with Download, Delete and Restore on each one. |
-| **Gradient and RGB themes** | A blue-to-pink gradient, and an RGB theme whose colours drift slowly around the colour wheel. |
-| **Several files at once** | Upload them separately, or combine pictures, PDFs, Word and text files into **one PDF** (pictures can also become one DOCX). The app suggests the best format and asks you to confirm. |
-| **Zoom that follows your fingers** | Pinching a PDF or an image now zooms around the spot you touch. |
-| **Better backups** | Rename a backup and see its date, time, size and number of files. |
-| **Print more** | Word and text files print too, not just images and PDFs. |
-| **Check for updates** | A row in Settings and About that opens the Releases page. |
-| **Wrong PIN protection** | Five wrong tries lock the screen for 15 seconds. |
-| **App tour** | New users get a short guide with a Skip button. After an update, a small card at the top right shows what is new. |
-| **Tidier Home** | The Recent list is gone, so Home shows just your folders. |
-| **Lock a single file** | Give any file its own password. It is really encrypted (AES-256), so it stays protected even inside backups. Opening, deleting and restoring it from the trash all ask for the password. |
-| **Lock a folder** | Give a folder its own PIN, pattern or password, and hide its files from the Files tab, search and favourites. |
-| **Trash bin** | Deleted files and folders wait 30 days and can be restored. |
-| **Select many files** | Long-press a file, then move, share or delete a whole batch. |
-| **Sort and grid view** | Sort by name, date or size, and switch between a list and a grid. |
-| **Favourites** | Star a file to pin it to the top of Home. |
-| **Storage screen** | See the space used by every folder, your backups and the trash. |
-| **Password-protected backups** | Protect a backup with a password. It is a standard AES-256 ZIP that also opens in 7-Zip. |
-| **Scan documents** | Photograph a page, drag the four corners to straighten it, brighten it, and save one or many pages as a PDF or pictures. |
-| **Choose the page order** | Put the files in the order you want before they become one file. |
+## ✨ Features
 
-## Install
+| Feature | Description |
+|---|---|
+| 🔒 Private by design | Files stay inside the app's private storage. Nothing is uploaded, and there is no internet permission. |
+| 📁 Custom folders | Create folders, rename, move, share or delete files. |
+| 📥 Import anything | Import images, PDFs, Word and text files, take photos or use Share to Cove Up. |
+| 📄 PDF conversion | Save images as PDFs or keep their original format. |
+| 👁️ Built-in viewer | Open images, GIFs, videos, PDFs, DOCX and text files inside the app. |
+| 🖱️ Long-press menus | Manage folders and files using convenient long-press actions. |
+| 💾 Backup and restore | Back up everything into a ZIP and restore it later. |
+| 🎨 Themes | System, Light, Dark, Crimson, Nebula, Gradient and RGB themes. |
+| 🔍 Full-screen viewer | Pinch-to-zoom, double-tap zoom, print, save, share and delete. |
+| 📝 Multiple formats | Save as PDF, JPEG, JPG, PNG, DOCX or original format. |
+| ⚙️ Pop-up settings | Theme and image-saving settings with visual icons. |
+| 🖼️ Word pictures | Display pictures inside Word documents alongside their text. |
+| 🔐 App lock | PIN, pattern, fingerprint or face unlock on supported Android versions. |
+| ⏱️ Automatic backups | One automatic backup daily, retaining the latest five backups. |
+| 🌈 Gradient and RGB | Blue-to-pink gradient and slowly changing RGB colours. |
+| 📚 Multiple files | Combine pictures, PDFs, Word and text files into one PDF. |
+| 🎯 Smart zoom | Zoom around the exact position of your fingers. |
+| 📦 Backup details | Rename backups and view their date, time, size and file count. |
+| 🖨️ Printing | Print Word and text files, images and PDFs. |
+| 🔄 Update checker | Open the Releases page directly from Settings or About. |
+| 🛡️ Wrong PIN protection | Five incorrect attempts trigger a 15-second lockout. |
+| 🚀 App tour | New users get a short introduction with a Skip button. |
+| 🏠 Cleaner Home | Home displays your folders without the Recent list. |
+| 🔑 File encryption | Protect individual files with AES-256 encryption. |
+| 🔒 Folder protection | Lock individual folders with PIN, pattern or password. |
+| 🗑️ Trash bin | Deleted files and folders stay for 30 days and can be restored. |
+| ☑️ Batch selection | Select multiple files to move, share or delete together. |
+| ↕️ Sorting and grid | Sort by name, date or size and switch between list and grid views. |
+| ⭐ Favourites | Star files to pin them to the top of Home. |
+| 📊 Storage screen | View storage used by folders, backups and trash. |
+| 🔐 Protected backups | Password-protected AES-256 ZIP backups compatible with 7-Zip. |
+| 📷 Document scanner | Scan pages, adjust corners, brighten and export as PDFs or pictures. |
+| 📑 Page ordering | Arrange files in your preferred order before combining them. |
 
-1. Open the **Releases** page of this repository and download **CoveUp.apk**.
-2. Open the file on your phone. If Android asks, allow installs from your browser or file manager.
-3. Open **Cove Up** and start adding files.
+## 📲 Install
 
-> **Updating from v1.0.4 or v1.0.5?** Just open the new APK. It installs over the old app and keeps all your files, because every release is signed with the same key.
+1. Open the **Releases** page of this repository.
+2. Download `CoveUp.apk`.
+3. Open the APK on your Android phone.
+4. If prompted, allow installation from your browser or file manager.
+5. Open **Cove Up** and start adding files.
 
-## Build it yourself
+> **Updating from v1.0.4 or v1.0.5?** Simply install the new APK over the existing app. Your files are retained because every release uses the same signing key.
 
-You need JDK 17 or newer and the Android SDK, or just open the folder in Android Studio.
+## 🛠️ Build It Yourself
+
+Requirements:
+- JDK 17 or newer
+- Android SDK
+- Android Studio (optional)
+
+Build the release APK:
 
 ```bash
 ./gradlew :app:assembleRelease
-# APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-To publish on GitHub, add four repository secrets (*Settings > Secrets and variables > Actions*): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Then run *Actions > Build APK* with a tag such as `v1.0.6-Premium.1`. Always sign with the same key and raise `versionCode` in `app/build.gradle.kts` for every release.
+APK output:
 
-## Privacy
+```text
+app/build/outputs/apk/release/app-release.apk
+```
 
-Cove Up has no internet permission, no analytics and no accounts. Your files stay in the app's private storage on your phone. Backups and shared files go only where you send them.
+### GitHub Actions Release
 
-## Support the project
+Add these four repository secrets under **Settings → Secrets and variables → Actions**:
 
-If Cove Up is useful to you, you can buy me a coffee from *Settings > Buy me a coffee* inside the app. It shows a QR you can scan with any UPI app.
+- `KEYSTORE_BASE64`
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS`
+- `KEY_PASSWORD`
 
-## Credits & license
+Then run **Actions → Build APK** with a tag such as:
 
-Designed and developed by **Venkatraj** ([@vxnkat](https://github.com)).  
-Released under the **GNU GPL v3** (see `LICENSE`).
+```text
+v1.0.6-Premium.1
+```
 
-Built with Jetpack Compose and Material 3, [Phosphor Icons](https://phosphoricons.com) (MIT), [ZXing](https://github.com) (Apache 2.0) and the Poppins font (SIL Open Font License).
+Always sign releases using the same key and increase `versionCode` in `app/build.gradle.kts` for every release.
+
+## 🛡️ Privacy
+
+Cove Up has:
+- No internet permission.
+- No analytics.
+- No accounts.
+- No cloud uploads.
+
+Your files stay in the app's private storage on your phone. Backups and shared files go only where you send them.
+
+## ☕ Support the Project
+
+If Cove Up is useful to you, you can buy me a coffee from:
+
+**Settings → Buy me a coffee**
+
+The app displays a QR code that you can scan using any UPI app.
+
+## 👨‍💻 Credits & License
+
+Designed and developed by **Venkatraj**.
+
+- GitHub: [@vxnkat](https://github.com/vxnkat)
+- License: [GNU GPL v3](LICENSE)
+
+Built with:
+
+- [Kotlin](https://kotlinlang.org/)
+- [Jetpack Compose](https://developer.android.com/compose)
+- [Material 3](https://m3.material.io/)
+- [Phosphor Icons](https://phosphoricons.com/) — MIT
+- [ZXing](https://github.com/zxing/zxing) — Apache 2.0
+- Poppins Font — SIL Open Font License
+
+---
+
+<div align="center">
+
+**Cove Up — Your files. Your privacy. Your space.**
+
+Made with ❤️ by Venkatraj
+
+</div>
