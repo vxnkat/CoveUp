@@ -7,7 +7,13 @@
 **Your private, offline vault for images, PDFs and documents, in a fast, native Android app.**  
 No account. No ads. No internet permission. One small APK.
 
-<p><img src="https://shields.io" alt="release v1.0.6-Premium.1"> <img src="https://shields.io" alt="platform Android 8.0+"> <img src="https://shields.io" alt="internet not needed"> <img src="https://shields.io" alt="license GPL-3.0"> <img src="https://shields.io" alt="built with Kotlin + Compose"></p>
+<p>
+  <img src="https://shields.io" alt="release v1.0.6-Premium.1">
+  <img src="https://shields.io" alt="platform Android 8.0+">
+  <img src="https://shields.io" alt="internet not needed">
+  <img src="https://shields.io" alt="license GPL-3.0">
+  <img src="https://shields.io" alt="built with Kotlin + Compose">
+</p>
 
 </div>
 
@@ -77,8 +83,6 @@ Cove Up keeps your personal documents in one place on your phone, sorted into fo
 | **Password-protected backups** | Protect a backup with a password. It is a standard AES-256 ZIP that also opens in 7-Zip. |
 | **Scan documents** | Photograph a page, drag the four corners to straighten it, brighten it, and save one or many pages as a PDF or pictures. |
 | **Choose the page order** | Put the files in the order you want before they become one file. |
-| **Folder locks with their own PIN, pattern or password** | Every locked folder has its own lock, separate from the app lock. Pick a PIN, a pattern or a password for each folder. |
-| **GIFs and videos** | Add GIFs and MP4 videos exactly as they are (no conversion). They play inside the app and work with locking, sharing, favourites, the trash and backups. |
 
 ## Install
 
